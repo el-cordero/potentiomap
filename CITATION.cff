@@ -5,7 +5,7 @@ type: software
 authors:
   - family-names: Cordero
     given-names: Elvin
-version: 0.2.0
+version: 0.3.0
 doi: 10.32614/CRAN.package.potentiomap
 license: GPL-3.0-only
 repository-code: "https://github.com/el-cordero/potentiomap"

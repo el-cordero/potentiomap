@@ -15,19 +15,29 @@
 #' `potentiomap_contour_support_warning`,
 #' `potentiomap_contour_support_error`,
 #' `potentiomap_contour_threshold_error`,
-#' `potentiomap_contour_uncertainty_error`, `potentiomap_support_warning`, and
+#' `potentiomap_contour_uncertainty_error`, `potentiomap_support_warning`,
+#' `potentiomap_metadata_warning`, `potentiomap_surface_estimate_warning`, and
 #' `potentiomap_export_error`.
 #'
 #' @name potentiomap_conditions
-#' @aliases potentiomap_warning potentiomap_error potentiomap_input_error
-#'   potentiomap_metadata_error potentiomap_crs_error
-#'   potentiomap_arrow_endpoint_warning potentiomap_uk_instability_warning
-#'   potentiomap_kriging_convergence_warning
-#'   potentiomap_tps_gcv_boundary_warning potentiomap_contour_level_warning
-#'   potentiomap_contour_support_warning potentiomap_contour_support_error
-#'   potentiomap_contour_threshold_error
-#'   potentiomap_contour_uncertainty_error potentiomap_support_warning
-#'   potentiomap_export_error
+#' @aliases potentiomap_warning
+#' @aliases potentiomap_error
+#' @aliases potentiomap_input_error
+#' @aliases potentiomap_metadata_error
+#' @aliases potentiomap_crs_error
+#' @aliases potentiomap_arrow_endpoint_warning
+#' @aliases potentiomap_uk_instability_warning
+#' @aliases potentiomap_kriging_convergence_warning
+#' @aliases potentiomap_tps_gcv_boundary_warning
+#' @aliases potentiomap_contour_level_warning
+#' @aliases potentiomap_contour_support_warning
+#' @aliases potentiomap_contour_support_error
+#' @aliases potentiomap_contour_threshold_error
+#' @aliases potentiomap_contour_uncertainty_error
+#' @aliases potentiomap_support_warning
+#' @aliases potentiomap_export_error
+#' @aliases potentiomap_metadata_warning
+#' @aliases potentiomap_surface_estimate_warning
 NULL
 
 .ps_condition <- function(message, class, type = c("error", "warning"),
@@ -166,5 +176,5 @@ NULL
 
 .package_version_string <- function() {
   tryCatch(as.character(utils::packageVersion("potentiomap")),
-           error = function(e) "0.2.0")
+           error = function(e) "unknown")
 }

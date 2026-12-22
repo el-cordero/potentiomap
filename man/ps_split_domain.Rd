@@ -2,7 +2,7 @@
 % Please edit documentation in R/regions-profiles.R
 \name{ps_split_domain}
 \alias{ps_split_domain}
-\title{Validate and split an explicit hydrogeologic domain}
+\title{Check region polygons for overlaps and gaps}
 \usage{
 ps_split_domain(
   domain,
@@ -34,7 +34,7 @@ A \code{potentiomap_domain_split} object. Regions are never inferred from
 monitoring points and invalid geometry is never silently repaired.
 }
 \description{
-Validate and split an explicit hydrogeologic domain
+Check region polygons for overlaps and gaps
 }
 \examples{
 data("synthetic_regions")

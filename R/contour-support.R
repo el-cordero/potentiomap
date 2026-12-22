@@ -1,4 +1,4 @@
-#' Classify modeled contour sections by local prediction support
+#' Split contours into solid, dashed, and dotted sections
 #'
 #' Divides modeled contour lines according to user-defined spatial-support
 #' criteria. Sections close to groundwater observations may be classified as
@@ -327,13 +327,17 @@ ps_contour_support <- function(
   )
   class_code <- pmax(primary, hull_code, neighbor_code, hard_code)
   class_names <- c("supported", "approximate", "unsupported")
-  reasons <- vapply(seq_len(n_cells), function(i) {
+  # Cells sharing the same codes share the same reason; label each pattern once.
+  cell_key <- paste(finite_prediction, inside_mask, distance_code, inside_hull,
+                    neighbor_met, uncertainty_code)
+  first_cell <- which(!duplicated(cell_key))
+  reasons <- vapply(first_cell, function(i) {
     .contour_cell_reason(
       i, distance_active, distance_code, require_inside_hull, inside_hull,
       neighbor_active, neighbor_met, uncertainty_active, uncertainty_code,
       finite_prediction, inside_mask, combine
     )
-  }, character(1))
+  }, character(1))[match(cell_key, cell_key[first_cell])]
   combinations <- paste(class_code, reasons, sep = "|")
   combination_levels <- unique(combinations)
   combination_code <- match(combinations, combination_levels)
@@ -580,9 +584,11 @@ plot.potentiomap_contour_support <- function(
     drawn <- c(drawn, class_name)
   }
   if (!is.null(legend_position) && length(drawn)) {
-    graphics::legend(
+    # terra::add_legend() keeps the legend inside the map frame.
+    terra::add_legend(
       legend_position, legend = drawn, lty = unname(lty[drawn]),
-      col = graphics::par("fg"), bty = "n", title = "User-defined support"
+      col = dots$col %||% graphics::par("fg"), bg = "white",
+      box.col = "#b9c4ca", cex = 0.8, title = "Data support"
     )
   }
   invisible(x)
@@ -606,7 +612,16 @@ plot.potentiomap_contour_support <- function(
 #' @export
 #'
 #' @examples
-#' # See ps_contour_support() for classification. GeoPackage is recommended.
+#' data("synthetic_wells")
+#' pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
+#'                       "well_id", "EPSG:26916")
+#' surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
+#' classified <- ps_contour_support(
+#'   ps_contours(surface), points = pts, surface = surface,
+#'   supported_distance = 400, approximate_distance = 900
+#' )
+#' files <- ps_export_contour_support(classified, tempdir(), "example")
+#' basename(files$path)
 ps_export_contour_support <- function(
     x, out_dir, out_stub = "gw", vector_format = c("gpkg", "shapefile"),
     write_summary = TRUE, write_thresholds = TRUE, overwrite = TRUE) {

@@ -66,8 +66,8 @@ ps_check_observations <- function(data, x = NULL, y = NULL, value = NULL,
     crs <- sf::st_crs(obj)$wkt %||% ""; lonlat <- isTRUE(sf::st_is_longlat(obj))
   } else if (is.data.frame(data)) {
     d <- data; xy <- matrix(NA_real_, nrow(d), 2L)
-    if (!is.null(x) && x %in% names(d)) xy[, 1] <- suppressWarnings(as.numeric(d[[x]]))
-    if (!is.null(y) && y %in% names(d)) xy[, 2] <- suppressWarnings(as.numeric(d[[y]]))
+    if (!is.null(x) && x %in% names(d)) xy[, 1] <- .as_number(d[[x]])
+    if (!is.null(y) && y %in% names(d)) xy[, 2] <- .as_number(d[[y]])
     crs <- attr(data, "crs", exact = TRUE) %||% ""; lonlat <- FALSE
   } else {
     .ps_abort("`data` must be a data frame, sf object, or point SpatVector.",
@@ -77,10 +77,10 @@ ps_check_observations <- function(data, x = NULL, y = NULL, value = NULL,
   col <- function(nm, default = rep(NA, n)) {
     if (is.null(nm) || !nm %in% names(d)) default else d[[nm]]
   }
-  ids <- as.character(col(id, row_id)); heads <- suppressWarnings(as.numeric(col(value)))
+  ids <- as.character(col(id, row_id)); heads <- .as_number(col(value))
   times <- col(datetime); units <- as.character(col(unit)); datums <- as.character(col(vertical_datum))
-  depths <- suppressWarnings(as.numeric(col(depth))); lands <- suppressWarnings(as.numeric(col(surface_elevation)))
-  tops <- suppressWarnings(as.numeric(col(screen_top))); bottoms <- suppressWarnings(as.numeric(col(screen_bottom)))
+  depths <- .as_number(col(depth)); lands <- .as_number(col(surface_elevation))
+  tops <- .as_number(col(screen_top)); bottoms <- .as_number(col(screen_bottom))
   groups <- as.character(col(unit_group))
   issues <- .ps_issue_table()
   add <- function(rows, code, severity, field, message, review) {
@@ -281,8 +281,10 @@ ps_select_event <- function(data, id, datetime, center, window,
   selected_index <- sort(selected_index)
   selected <- data[selected_index, , drop = FALSE]
   selected[[datetime]] <- times[selected_index]
-  excluded <- data[-selected_index, , drop = FALSE]
-  excluded$exclusion_reason <- ifelse(!eligible[-selected_index], "outside_window", "not_selected_by_rule")
+  # Negative indexing with an empty selection would return no rows at all.
+  excluded_index <- setdiff(seq_len(nrow(data)), selected_index)
+  excluded <- data[excluded_index, , drop = FALSE]
+  excluded$exclusion_reason <- ifelse(!eligible[excluded_index], "outside_window", "not_selected_by_rule")
   ties <- data[sort(unique(tie_index)), , drop = FALSE]
   if (nrow(ties)) ties[[datetime]] <- times[sort(unique(tie_index))]
   span <- if (nrow(selected) > 1L) diff(range(selected[[datetime]])) else as.difftime(0, units = "secs")
@@ -348,7 +350,7 @@ ps_screen_groups <- function(data, mode = c("existing", "rules", "depth_bins"),
   }
   .validate_number(overlap_required, "overlap_required", lower = 0, inclusive = TRUE)
   if (overlap_required > 1) .ps_abort("`overlap_required` cannot exceed one.", "potentiomap_screen_group_error")
-  top <- suppressWarnings(as.numeric(data[[screen_top]])); bottom <- suppressWarnings(as.numeric(data[[screen_bottom]]))
+  top <- .as_number(data[[screen_top]]); bottom <- .as_number(data[[screen_bottom]])
   valid <- is.finite(top) & is.finite(bottom) & top > bottom
   if (any(!valid)) .ps_warn(sprintf("%d screen interval(s) are missing, zero, or reversed.", sum(!valid)),
                             "potentiomap_screen_group_warning")

@@ -2,7 +2,7 @@
 % Please edit documentation in R/contour-support.R
 \name{ps_contour_support}
 \alias{ps_contour_support}
-\title{Classify modeled contour sections by local prediction support}
+\title{Split contours into solid, dashed, and dotted sections}
 \usage{
 ps_contour_support(
   contours,

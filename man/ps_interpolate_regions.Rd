@@ -2,7 +2,7 @@
 % Please edit documentation in R/regions-profiles.R
 \name{ps_interpolate_regions}
 \alias{ps_interpolate_regions}
-\title{Interpolate explicit regions independently}
+\title{Map separate regions independently}
 \usage{
 ps_interpolate_regions(
   points,
@@ -41,7 +41,7 @@ A \code{potentiomap_regional_result} object. No groundwater-flow boundary
 conditions are imposed and no smoothing occurs across region boundaries.
 }
 \description{
-Interpolate explicit regions independently
+Map separate regions independently
 }
 \examples{
 data("synthetic_wells", "synthetic_regions")

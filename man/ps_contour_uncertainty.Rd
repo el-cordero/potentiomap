@@ -2,7 +2,7 @@
 % Please edit documentation in R/tuning-uncertainty.R
 \name{ps_contour_uncertainty}
 \alias{ps_contour_uncertainty}
-\title{Construct pointwise contour-uncertainty bands}
+\title{Show where a contour could be}
 \usage{
 ps_contour_uncertainty(
   uncertainty,
@@ -34,7 +34,7 @@ A \code{potentiomap_contour_uncertainty} object. Bands are pointwise, not
 simultaneous confidence regions.
 }
 \description{
-Construct pointwise contour-uncertainty bands
+Show where a contour could be
 }
 \examples{
 data("synthetic_wells")

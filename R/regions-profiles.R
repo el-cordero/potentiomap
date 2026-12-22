@@ -26,7 +26,7 @@
   if (length(rows)) do.call(rbind, rows) else sf::st_sf(region_a = character(), region_b = character(), geometry = sf::st_sfc(crs = sf::st_crs(sf_regions)))
 }
 
-#' Validate and split an explicit hydrogeologic domain
+#' Check region polygons for overlaps and gaps
 #'
 #' @param domain Domain polygon.
 #' @param regions Explicit region polygons.
@@ -102,7 +102,7 @@ ps_split_domain <- function(domain, regions, region_id, points = NULL,
                  metadata = list(crs = terra::crs(reg)), summary = summary)
 }
 
-#' Interpolate explicit regions independently
+#' Map separate regions independently
 #'
 #' @param points Groundwater-head points.
 #' @param regions Region polygons.
@@ -268,7 +268,15 @@ ps_interpolate_regions <- function(points, regions, region_id, methods = "TPS",
   if (distance_method == "projected" && isTRUE(sf::st_is_longlat(sf_lines))) .ps_abort("Projected profile distance requires a projected CRS; choose explicit geodesic behavior for longitude/latitude.", "potentiomap_profile_error")
   rows <- list(); geoms <- list(); k <- 0L
   for (i in seq_len(nrow(sf_lines))) {
-    line <- sf::st_cast(sf::st_geometry(sf_lines[i, ]), "LINESTRING")[[1]]
+    parts <- sf::st_geometry(sf_lines[i, ])
+    if (inherits(parts[[1]], "MULTILINESTRING")) {
+      parts <- sf::st_cast(sf::st_line_merge(parts), "LINESTRING")
+    }
+    if (length(parts) != 1L) {
+      .ps_abort(sprintf("Line feature %d has %d disconnected parts; supply each part as its own feature.",
+                        i, length(parts)), "potentiomap_profile_error")
+    }
+    line <- parts[[1]]
     line_sfc <- sf::st_sfc(line, crs = sf::st_crs(sf_lines))
     length_geometry <- if (distance_method == "geodesic" &&
                            !isTRUE(sf::st_is_longlat(line_sfc))) {
@@ -300,10 +308,11 @@ ps_interpolate_regions <- function(points, regions, region_id, methods = "TPS",
       geoms[[k]] <- pts[j]
     }
   }
-  list(table = do.call(rbind, rows), geometry = do.call(c, geoms))
+  table <- do.call(rbind, rows); rownames(table) <- NULL
+  list(table = table, geometry = do.call(c, geoms))
 }
 
-#' Extract one or more surface profiles along explicit lines
+#' Read surface values along a line
 #'
 #' @param lines One or more line features.
 #' @param surfaces Named compatible surfaces or an interpolation result.
@@ -351,7 +360,7 @@ ps_surface_profile <- function(lines, surfaces, step = NULL, n = NULL,
                  metadata = .ps_surface_metadata(surf[[1]]), summary = summary)
 }
 
-#' Build a plot-ready potentiometric cross-section
+#' Build a cross-section
 #'
 #' @param transect One line feature.
 #' @param head_surface Head surface raster.
@@ -408,7 +417,8 @@ ps_cross_section <- function(transect, head_surface, land_surface = NULL,
                              screen_bottom = if (!is.null(screen_bottom)) wv[[screen_bottom]] else NA_real_,
                              stringsAsFactors = FALSE)
     keep <- if (is.null(maximum_well_offset)) rep(TRUE, nrow(well_table)) else well_table$perpendicular_offset <= maximum_well_offset
-    omitted <- transform(well_table[!keep, , drop = FALSE], reason = "beyond_maximum_well_offset")
+    omitted <- well_table[!keep, , drop = FALSE]
+    omitted$reason <- rep("beyond_maximum_well_offset", nrow(omitted))
     well_table <- well_table[keep, , drop = FALSE]
   }
   summary <- data.frame(profile_samples = nrow(table), retained_wells = nrow(well_table),
@@ -427,7 +437,8 @@ ps_cross_section <- function(transect, head_surface, land_surface = NULL,
 #' @export
 plot.potentiomap_cross_section <- function(x, ...) {
   tab <- x$profile; ylim <- range(c(tab$head, tab$land_surface, x$wells$screen_top, x$wells$screen_bottom), finite = TRUE)
-  graphics::plot(tab$chainage, tab$head, type = "l", xlab = "Chainage", ylab = "Elevation", ylim = ylim, ...)
+  graphics::plot(tab$chainage, tab$head, type = "l", xlab = "Distance along section",
+                 ylab = "Elevation", ylim = ylim, ...)
   if ("land_surface" %in% names(tab)) graphics::lines(tab$chainage, tab$land_surface, lty = 2)
   if (nrow(x$wells)) graphics::segments(x$wells$chainage, x$wells$screen_bottom,
                                         x$wells$chainage, x$wells$screen_top, lwd = 2)

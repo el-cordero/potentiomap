@@ -2,7 +2,7 @@
 % Please edit documentation in R/validation-expansion.R
 \name{ps_compare_methods}
 \alias{ps_compare_methods}
-\title{Compare validated interpolation methods}
+\title{Rank methods by validation error}
 \usage{
 ps_compare_methods(
   validation,
@@ -19,7 +19,9 @@ ps_compare_methods(
 \item{validation}{A \code{potentiomap_validation} or documented compatible metric
 table.}
 
-\item{metric}{One or more metric columns.}
+\item{metric}{One or more metric columns. Error metrics rank from smallest to
+largest, \code{me} ranks by absolute bias, and \code{correlation} and \code{r_squared} rank
+from largest to smallest.}
 
 \item{design}{One validation design; required when multiple designs exist.}
 

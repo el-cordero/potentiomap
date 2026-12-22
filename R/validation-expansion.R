@@ -47,15 +47,16 @@
 .ps_direct_predict <- function(train, validate, method, control) {
   method <- toupper(method); grid <- as.data.frame(terra::crds(validate, df = TRUE)); names(grid) <- c("X", "Y")
   if (method == "TPS") {
-    xy <- terra::crds(train); fit <- fields::Tps(xy, terra::values(train)$Z,
-                                                 lambda = control$tps_lambda %||% NULL)
+    xy <- terra::crds(train)
+    utils::capture.output(fit <- fields::Tps(xy, terra::values(train)$Z,
+                                             lambda = control$tps_lambda))
     return(list(predicted = as.numeric(stats::predict(fit, as.matrix(grid))), variance = rep(NA_real_, nrow(grid)), fit = fit))
   }
   if (method == "IDW") {
-    tr <- sf::st_as_sf(train); va <- sf::st_as_sf(validate)
-    model <- gstat::gstat(id = "Z", formula = Z ~ 1, data = tr,
-                          set = list(idp = control$idw_power %||% 2))
-    pred <- stats::predict(model, va, nmax = control$idw_nmax %||% 15)
+    # Plain coordinates give the same projected distances without re-parsing the CRS.
+    model <- .idw_model(.kriging_frame(train), control$idw_power %||% 2,
+                        control$idw_nmax, locations = ~ X + Y)
+    pred <- stats::predict(model, grid, debug.level = 0)
     column <- intersect(c("Z.pred", "var1.pred"), names(pred))[1]
     return(list(predicted = as.numeric(pred[[column]]), variance = rep(NA_real_, nrow(grid)), fit = model))
   }
@@ -80,7 +81,8 @@
     pred <- gstat::krige(formula, ~ X + Y, data = pts, newdata = gd, model = model,
                          nmax = control$kriging_control$nmax %||% Inf,
                          nmin = control$kriging_control$nmin %||% 0,
-                         maxdist = control$kriging_control$maxdist %||% Inf)
+                         maxdist = control$kriging_control$maxdist %||% Inf,
+                         debug.level = 0)
     return(list(predicted = pred$var1.pred, variance = pred$var1.var,
                 fit = list(formula = formula, model = model, data = pts)))
   }
@@ -89,11 +91,14 @@
 }
 
 .ps_holdout_support <- function(train, validate, predicted, mask = NULL) {
-  trsf <- sf::st_as_sf(train); vasf <- sf::st_as_sf(validate)
-  hull <- sf::st_convex_hull(sf::st_union(trsf))
-  inside <- as.logical(sf::st_within(vasf, hull, sparse = FALSE)[, 1])
-  d <- matrix(as.numeric(sf::st_distance(vasf, trsf)), nrow = nrow(vasf))
-  nearest <- apply(d, 1, min, na.rm = TRUE)
+  # Validation requires a projected CRS, so planar geometry is exact here.
+  a <- terra::crds(train); b <- terra::crds(validate)
+  hull <- sf::st_sfc(sf::st_convex_hull(sf::st_multipoint(a)))
+  targets <- sf::st_as_sf(data.frame(x = b[, 1], y = b[, 2]), coords = c("x", "y"))
+  inside <- as.logical(sf::st_within(targets, hull, sparse = FALSE)[, 1])
+  nearest <- vapply(seq_len(nrow(b)), function(i) {
+    sqrt(min((a[, 1] - b[i, 1])^2 + (a[, 2] - b[i, 2])^2))
+  }, numeric(1))
   in_mask <- rep(TRUE, nrow(validate))
   if (!is.null(mask)) {
     m <- if (inherits(mask, "SpatVector")) mask else terra::vect(mask)
@@ -143,10 +148,12 @@
       rows[[k]] <- row
     }
   }
-  if (length(rows)) do.call(rbind, rows) else data.frame()
+  if (!length(rows)) return(data.frame())
+  out <- do.call(rbind, rows); rownames(out) <- NULL
+  out
 }
 
-#' Validate potentiometric-surface interpolation
+#' Test interpolation methods on held-out wells
 #'
 #' Evaluates requested methods under an explicit leave-one-out, k-fold, spatial
 #' block, cluster, user-fold, or independent validation prediction task.
@@ -203,6 +210,7 @@ ps_validate <- function(points, methods = c("TPS", "IDW", "OK", "UK"),
   allowed_metrics <- c("me", "mae", "rmse", "medae", "maxae", "correlation", "r_squared")
   if (!is.character(metrics) || !length(metrics) || any(!metrics %in% allowed_metrics)) .ps_abort("Unknown validation metric.", "potentiomap_validation_error")
   if (!is.list(interpolation_control)) .ps_abort("`interpolation_control` must be a named list.", "potentiomap_validation_error")
+  .ps_local_rng()
   pts <- .ps_standard_points(points); .require_projected(pts, "points")
   vpts <- if (design == "independent") {
     if (is.null(validation_points)) .ps_abort("`validation_points` is required for independent validation.", "potentiomap_validation_error")
@@ -268,7 +276,7 @@ ps_validate <- function(points, methods = c("TPS", "IDW", "OK", "UK"),
         prediction_rows[[out_index]] <- data.frame(
           prediction_id = sprintf("prediction_%06d", out_index), run_id = run_id, fold_id = fold_key,
           repeat_id = plan$repeat_id, design = design, method = method, record_id = ids[j],
-          observed = observed[j], predicted = predicted[j], residual = predicted[j] - observed[j],
+          x = xy[j, 1], y = xy[j, 2], observed = observed[j], predicted = predicted[j], residual = predicted[j] - observed[j],
           prediction_variance = variance[j], prediction_standard_error = if (is.finite(variance[j]) && variance[j] >= 0) sqrt(variance[j]) else NA_real_,
           inside_training_hull = support_table$inside_training_hull[j], nearest_training_distance = support_table$nearest_training_distance[j],
           finite_prediction = support_table$finite_prediction[j], mask_membership = support_table$mask_membership[j], supported = support_table$supported[j],
@@ -287,7 +295,7 @@ ps_validate <- function(points, methods = c("TPS", "IDW", "OK", "UK"),
       .ps_progress(progress, run_index, total_runs, run_id, if (is.null(cap$error)) "success" else "failed")
     }
   }
-  predictions <- do.call(rbind, prediction_rows); folds_df <- do.call(rbind, fold_rows); fits_df <- do.call(rbind, fit_rows); partitions <- do.call(rbind, partition_rows)
+  predictions <- do.call(rbind, prediction_rows); rownames(predictions) <- NULL; folds_df <- do.call(rbind, fold_rows); fits_df <- do.call(rbind, fit_rows); partitions <- do.call(rbind, partition_rows)
   duplicate_hash <- duplicated(partitions$partition_hash) | duplicated(partitions$partition_hash, fromLast = TRUE)
   partitions$duplicate_partition <- duplicate_hash
   partitions$effective_unique_partition <- !duplicated(partitions$partition_hash)
@@ -318,7 +326,7 @@ ps_validate <- function(points, methods = c("TPS", "IDW", "OK", "UK"),
                  summary = summary, seed = seed)
 }
 
-#' Compare validated interpolation methods
+#' Rank methods by validation error
 #'
 #' Ranks adequately covered methods within an explicit validation design and
 #' support subset. It does not declare a universally best method and does not
@@ -326,7 +334,9 @@ ps_validate <- function(points, methods = c("TPS", "IDW", "OK", "UK"),
 #'
 #' @param validation A `potentiomap_validation` or documented compatible metric
 #'   table.
-#' @param metric One or more metric columns.
+#' @param metric One or more metric columns. Error metrics rank from smallest to
+#'   largest, `me` ranks by absolute bias, and `correlation` and `r_squared` rank
+#'   from largest to smallest.
 #' @param design One validation design; required when multiple designs exist.
 #' @param support_subset All scheduled, finite, or supported predictions.
 #' @param minimum_coverage Minimum finite coverage.
@@ -361,6 +371,7 @@ ps_compare_methods <- function(validation, metric = "rmse", design = NULL,
   metrics <- as.character(metric)
   if (!all(metrics %in% names(tab))) .ps_abort("Requested metric column was not found.", "potentiomap_validation_error")
   rows <- tab[tab$design == design & tab$scope == "pooled" & tab$support_subset == support_subset, , drop = FALSE]
+  rownames(rows) <- NULL
   if (!nrow(rows)) .ps_abort("No validation rows match the selected design/subset.", "potentiomap_validation_error")
   rows$adequate_coverage <- rows$finite_coverage >= minimum_coverage
   if (is.null(tie_tolerance)) {
@@ -369,7 +380,7 @@ ps_compare_methods <- function(validation, metric = "rmse", design = NULL,
   }
   .validate_number(tie_tolerance, "tie_tolerance", lower = 0, inclusive = TRUE)
   if (length(metrics) == 1L) {
-    score <- rows[[metrics]]; score[!rows$adequate_coverage] <- NA_real_
+    score <- .ps_metric_loss(metrics, rows[[metrics]]); score[!rows$adequate_coverage] <- NA_real_
     rows$rank <- rank(score, ties.method = "min", na.last = "keep")
     best <- if (any(is.finite(score))) min(score, na.rm = TRUE) else NA_real_
     rows$tie_status <- ifelse(is.finite(score) & abs(score - best) <= tie_tolerance, "tied_best", "not_best")
@@ -380,13 +391,15 @@ ps_compare_methods <- function(validation, metric = "rmse", design = NULL,
         .ps_abort("`objective_weights` must be named, finite, nonnegative, and positive in total.", "potentiomap_validation_error")
       }
       normalized <- sapply(metrics, function(nm) {
-        z <- rows[[nm]]; span <- diff(range(z, finite = TRUE)); if (!is.finite(span) || span == 0) rep(0, length(z)) else (z - min(z, na.rm = TRUE)) / span
+        z <- .ps_metric_loss(nm, rows[[nm]]); span <- diff(range(z, finite = TRUE)); if (!is.finite(span) || span == 0) rep(0, length(z)) else (z - min(z, na.rm = TRUE)) / span
       })
       rows$objective_score <- as.numeric(normalized %*% (objective_weights[metrics] / sum(objective_weights)))
       rows$rank <- rank(ifelse(rows$adequate_coverage, rows$objective_score, NA_real_), ties.method = "min", na.last = "keep")
     } else rows$rank <- NA_integer_
+    loss <- vapply(metrics, function(nm) .ps_metric_loss(nm, rows[[nm]]), numeric(nrow(rows)))
+    loss <- matrix(loss, nrow = nrow(rows))
     dominated <- vapply(seq_len(nrow(rows)), function(i) any(vapply(setdiff(seq_len(nrow(rows)), i), function(j) {
-      all(rows[j, metrics] <= rows[i, metrics]) && any(rows[j, metrics] < rows[i, metrics])
+      isTRUE(all(loss[j, ] <= loss[i, ])) && isTRUE(any(loss[j, ] < loss[i, ]))
     }, logical(1))), logical(1))
     rows$pareto <- !dominated & rows$adequate_coverage; rows$tie_status <- NA_character_
     pareto <- rows[, c("method", metrics, "pareto", "adequate_coverage"), drop = FALSE]
@@ -396,7 +409,7 @@ ps_compare_methods <- function(validation, metric = "rmse", design = NULL,
     if (length(metrics) != 1L || length(unique(rows$design)) != 1L || support_subset != rows$support_subset[1]) .ps_abort("Selection requires one objective, design, and support subset.", "potentiomap_validation_error")
     successful <- rows$adequate_coverage & is.finite(rows[[metrics]])
     if (sum(successful) < 2L) .ps_abort("Selection requires at least two adequately covered successful methods.", "potentiomap_validation_error")
-    selected <- rows$method[which.min(ifelse(successful, rows[[metrics]], Inf))]
+    selected <- rows$method[which.min(ifelse(successful, score, Inf))]
   }
   .ps_new_result(list(ranking = rows, pareto = pareto, selection = selected),
                  "potentiomap_method_comparison", call,
@@ -408,12 +421,49 @@ ps_compare_methods <- function(validation, metric = "rmse", design = NULL,
                  warnings = "Method ranking is conditional on the selected validation design, subset, and objective; it is not universal.")
 }
 
-#' Plot validation diagnostics with base graphics
+.ps_residual_map <- function(data, limits, legend) {
+  method_names <- unique(data$method)
+  top <- if (is.null(limits)) max(abs(data$residual[is.finite(data$residual)]), 0) else max(abs(limits))
+  if (!is.finite(top) || top <= 0) top <- 1
+  size <- 0.6 + 2.6 * sqrt(pmin(abs(data$residual), top) / top)
+  fill <- ifelse(data$residual > 0, "#c0504d", "#2f6f9f")
+  old <- graphics::par(mfrow = rev(grDevices::n2mfrow(length(method_names))),
+                       mar = c(4, 4, 2.5, 1))
+  on.exit(graphics::par(old), add = TRUE)
+  for (method in method_names) {
+    use <- data$method == method
+    graphics::plot(data$x[use], data$y[use], type = "n", asp = 1, main = method,
+                   xlab = "Easting", ylab = "Northing")
+    graphics::points(data$x[use], data$y[use], pch = 21, cex = size[use],
+                     bg = ifelse(data$supported[use], fill[use], NA), col = fill[use])
+    if (legend) {
+      graphics::mtext("red: predicted too high", side = 3, adj = 0, line = 0.2,
+                      cex = 0.7, col = "#c0504d")
+      graphics::mtext("blue: predicted too low", side = 3, adj = 1, line = 0.2,
+                      cex = 0.7, col = "#2f6f9f")
+    }
+  }
+}
+
+.ps_fold_map <- function(data, legend) {
+  first <- data[data$method == data$method[1] & data$repeat_id == min(data$repeat_id), , drop = FALSE]
+  folds <- factor(first$fold_id, levels = unique(first$fold_id))
+  colors <- grDevices::hcl.colors(max(nlevels(folds), 2L), "Dark 3")[as.integer(folds)]
+  graphics::plot(first$x, first$y, asp = 1, pch = 21, bg = colors, cex = 1.3,
+                 xlab = "Easting", ylab = "Northing", main = "Validation folds")
+  if (legend && nlevels(folds) <= 12L) {
+    graphics::legend("topright", bty = "n", pch = 21, cex = 0.8,
+                     pt.bg = colors[match(levels(folds), as.character(folds))],
+                     legend = seq_len(nlevels(folds)), title = "Fold")
+  }
+}
+
+#' Plot validation errors
 #'
 #' @param x A validation or method-comparison result.
 #' @param type Diagnostic plot type.
 #' @param methods,design Optional subsets.
-#' @param support_subset Support subset.
+#' @param support_subset Support subset used by the `metric` and `coverage` plots.
 #' @param display_limits Optional explicit axis/value limits. Values remain in
 #'   returned plot data and requested clipping is disclosed.
 #' @param legend Draw a legend.
@@ -454,15 +504,20 @@ ps_validation_plot <- function(x,
     graphics::boxplot(residual ~ method, data = data, ylab = "Residual (predicted - observed)", ylim = display_limits)
     graphics::abline(h = 0, lty = 2)
   } else if (type == "residual_map") {
-    graphics::plot(seq_len(nrow(data)), data$residual, pch = ifelse(data$supported, 16, 1), col = as.integer(factor(data$method)) + 1L,
-                   xlab = "Validation record", ylab = "Residual", ylim = display_limits)
+    .ps_residual_map(data, display_limits, legend)
   } else if (type == "fold_map") {
-    graphics::plot(as.integer(factor(data$fold_id)), data$observed, pch = ifelse(data$supported, 16, 1), xlab = "Fold", ylab = "Observed head")
+    .ps_fold_map(data, legend)
   } else if (type == "support") {
     graphics::plot(data$nearest_training_distance, abs(data$residual), pch = ifelse(data$supported, 16, 1),
                    col = as.integer(factor(data$method)) + 1L, xlab = "Nearest training distance", ylab = "Absolute residual")
   } else if (type %in% c("metric", "coverage")) {
     tab <- ranking
+    if (!is.null(methods)) tab <- tab[tab$method %in% methods, , drop = FALSE]
+    if (!is.null(design) && "design" %in% names(tab)) tab <- tab[tab$design %in% design, , drop = FALSE]
+    if ("scope" %in% names(tab)) tab <- tab[tab$scope == "pooled", , drop = FALSE]
+    if ("support_subset" %in% names(tab)) tab <- tab[tab$support_subset == support_subset, , drop = FALSE]
+    if (!nrow(tab)) .ps_abort("The requested plot subset is empty.", "potentiomap_validation_error")
+    data <- tab
     if (type == "metric") {
       metric <- intersect(c("rmse", "mae", "me"), names(tab))[1]
       graphics::barplot(tab[[metric]], names.arg = tab$method, ylab = toupper(metric), ylim = display_limits)

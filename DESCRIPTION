@@ -1,7 +1,7 @@
 Package: potentiomap
 Title: Build Potentiometric Surfaces and Hydraulic-Gradient Arrows
-Version: 0.2.0
-Date: 2026-07-17
+Version: 0.3.0
+Date: 2026-12-22
 Authors@R:
     person("Elvin", "Cordero", email = "elvin.cordero@seamountgeo.com",
            role = c("aut", "cre"),
@@ -28,7 +28,6 @@ Encoding: UTF-8
 Language: en-US
 LazyData: true
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
 Depends:
     R (>= 4.1)
 Imports:
@@ -49,3 +48,4 @@ VignetteBuilder: knitr
 Config/testthat/edition: 3
 Config/Needs/website: pkgdown
 Config/Needs/coverage: covr
+Config/roxygen2/version: 8.1.0

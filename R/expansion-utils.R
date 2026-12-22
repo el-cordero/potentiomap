@@ -1,4 +1,60 @@
-.ps_schema_version <- "0.2.0-1"
+.ps_schema_version <- "0.3.0-1"
+
+# Seeded analyses must not change the caller's random-number stream.
+.ps_local_rng <- function(frame = parent.frame()) {
+  old <- get0(".Random.seed", envir = globalenv(), inherits = FALSE)
+  restore <- function() {
+    env <- globalenv()
+    if (is.null(old)) {
+      if (exists(".Random.seed", envir = env, inherits = FALSE)) {
+        rm(".Random.seed", envir = env)
+      }
+    } else assign(".Random.seed", old, envir = env)
+  }
+  do.call(on.exit, list(as.call(list(restore)), add = TRUE), envir = frame)
+  invisible(NULL)
+}
+
+# Lower is better for every value returned here.
+.ps_metric_loss <- function(metric, value) {
+  if (metric %in% c("correlation", "r_squared")) return(-value)
+  if (metric == "me") return(abs(value))
+  value
+}
+
+# Vectorized statistics across the columns of a cell-by-surface matrix.
+.ps_row_stat <- function(values, statistic, minimum = 1L) {
+  values[!is.finite(values)] <- NA_real_
+  n <- rowSums(!is.na(values))
+  row_sort <- function(m) {
+    matrix(m[order(row(m), m, na.last = TRUE)], nrow = nrow(m), byrow = TRUE)
+  }
+  row_quantile <- function(m, prob) {
+    s <- row_sort(m)
+    h <- (n - 1) * prob + 1
+    lo <- pmax(floor(h), 1)
+    hi <- pmax(ceiling(h), 1)
+    i <- seq_len(nrow(m))
+    s[cbind(i, lo)] + (h - lo) * (s[cbind(i, hi)] - s[cbind(i, lo)])
+  }
+  row_sd <- function() {
+    centered <- values - rowMeans(values, na.rm = TRUE)
+    ifelse(n == 1L, 0, sqrt(rowSums(centered^2, na.rm = TRUE) / pmax(n - 1, 1)))
+  }
+  columns <- lapply(seq_len(ncol(values)), function(i) values[, i])
+  lowest <- function() do.call(pmin, c(columns, na.rm = TRUE))
+  highest <- function() do.call(pmax, c(columns, na.rm = TRUE))
+  out <- if (is.numeric(statistic)) row_quantile(values, statistic) else switch(
+    statistic,
+    mean = rowMeans(values, na.rm = TRUE),
+    median = row_quantile(values, 0.5),
+    min = lowest(), max = highest(), range = highest() - lowest(),
+    sd = row_sd(),
+    mad = row_quantile(abs(values - row_quantile(values, 0.5)), 0.5)
+  )
+  out[n < max(1L, minimum)] <- NA_real_
+  out
+}
 
 .ps_empty_conditions <- function() {
   data.frame(
@@ -295,7 +351,7 @@ print.potentiomap_analysis <- function(x, ...) {
   r <- .as_surface(surface)
   .require_projected(r, "surface")
   terrain <- terra::terrain(r, v = c("slope", "aspect"), unit = "degrees")
-  magnitude <- tan(terrain[["slope"]] * pi / 180)
+  magnitude <- tan(terrain[["slope"]] * pi / 180) * .gradient_unit_factor(surface)
   direction <- terrain[["aspect"]]
   mv <- terra::values(magnitude, mat = FALSE)
   dv <- terra::values(direction, mat = FALSE)
@@ -349,12 +405,13 @@ print.potentiomap_analysis <- function(x, ...) {
 
 .ps_capture_run <- function(expr) {
   warnings <- list(); messages <- list(); error <- NULL; value <- NULL
-  value <- tryCatch(
+  # gstat and fields print progress text to the console; keep it out of the way.
+  utils::capture.output(value <- tryCatch(
     withCallingHandlers(expr,
       warning = function(w) { warnings[[length(warnings) + 1L]] <<- w; invokeRestart("muffleWarning") },
       message = function(m) { messages[[length(messages) + 1L]] <<- m; invokeRestart("muffleMessage") }
     ),
     error = function(e) { error <<- e; NULL }
-  )
+  ))
   list(value = value, warnings = warnings, messages = messages, error = error)
 }

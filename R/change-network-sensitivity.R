@@ -13,7 +13,7 @@
   list(event_a = ma, event_b = mb, checked_fields = fields)
 }
 
-#' Compare paired measurements and modeled head change between events
+#' Map head change between two events
 #'
 #' @param event_a,event_b Point observations for two identified events.
 #' @param pair_by Well identifier column.
@@ -121,7 +121,7 @@ ps_head_change <- function(event_a, event_b, pair_by,
              median_gradient_direction_change = if (any(is.finite(gradient_values))) stats::median(gradient_values, na.rm = TRUE) else NA_real_)
 }
 
-#' Calculate conditional leave-one-well influence
+#' Measure how much each well shapes the map
 #'
 #' @param points Groundwater-head points.
 #' @param method Interpolation method.
@@ -178,7 +178,7 @@ ps_well_influence <- function(points, method = "TPS", template = NULL,
                                            "ps_well_influence", method = method, run_id = id)
     .ps_progress(progress, i, nrow(pts), id, rows[[i]]$status)
   }
-  manifest <- do.call(rbind, rows); cond <- do.call(rbind, conditions)
+  manifest <- do.call(rbind, rows); rownames(manifest) <- NULL; cond <- do.call(rbind, conditions)
   .ps_new_result(list(influence = manifest, full_result = full,
                       reduced_surfaces = reduced),
                  "potentiomap_well_influence", call,
@@ -202,7 +202,7 @@ ps_well_influence <- function(points, method = "TPS", template = NULL,
   selected
 }
 
-#' Evaluate reproducible monitoring-network thinning scenarios
+#' Test the map with fewer wells
 #'
 #' @param points Groundwater-head points.
 #' @param retain Fractions or exact retained counts.
@@ -229,6 +229,7 @@ ps_network_thinning <- function(points, retain = c(0.75, 0.5, 0.25),
                                 template = NULL, mask = NULL, grid_res = NULL,
                                 seed = 1, progress = NULL) {
   call <- match.call(); design <- match.arg(design); .validate_integer(repeats, "repeats", lower = 0)
+  .ps_local_rng()
   pts <- .ps_standard_points(points); .require_projected(pts, "points"); n_total <- nrow(pts)
   ids <- terra::values(pts)$Name; xy <- terra::crds(pts)
   if (design == "user") {
@@ -311,7 +312,7 @@ ps_network_thinning <- function(points, retain = c(0.75, 0.5, 0.25),
   apply(mat, 1, any)
 }
 
-#' Rank explicit candidate monitoring locations with recorded constraints
+#' Rank candidate sites for new wells
 #'
 #' @param existing_points Existing monitoring points.
 #' @param candidates Explicit candidate point locations.
@@ -321,7 +322,8 @@ ps_network_thinning <- function(points, retain = c(0.75, 0.5, 0.25),
 #' @param variogram_model,trend Model for kriging-variance reduction.
 #' @param minimum_existing_distance,minimum_candidate_distance Spacing rules.
 #' @param allowed_area,exclusion_area Spatial constraints.
-#' @param cost Optional finite positive candidate costs.
+#' @param cost Optional finite positive candidate costs. Costs are reported as
+#'   `gain_per_unit_cost` and do not change the ranking.
 #' @param user_score Optional supplied scores.
 #' @param sequential Update scores after each choice.
 #' @return A `potentiomap_candidate_network` object. The greedy sequence is not
@@ -394,9 +396,9 @@ ps_candidate_network <- function(existing_points, candidates,
       else {
         base <- .kriging_frame(current); base_formula <- if (inherits(trend, "formula")) trend else stats::as.formula(trend)
         target_grid <- as.data.frame(terra::crds(target_points, df = TRUE)); names(target_grid) <- c("X", "Y")
-        base_pred <- gstat::krige(base_formula, ~ X + Y, data = base, newdata = target_grid, model = variogram_model)
+        base_pred <- gstat::krige(base_formula, ~ X + Y, data = base, newdata = target_grid, model = variogram_model, debug.level = 0)
         add <- .kriging_frame(cand[i]); add$Z <- mean(base$Z); augmented <- rbind(base, add)
-        aug_pred <- gstat::krige(base_formula, ~ X + Y, data = augmented, newdata = target_grid, model = variogram_model)
+        aug_pred <- gstat::krige(base_formula, ~ X + Y, data = augmented, newdata = target_grid, model = variogram_model, debug.level = 0)
         scores[i] <- sum(base_pred$var1.var - aug_pred$var1.var, na.rm = TRUE)
         if (is.null(before_variance)) before_variance <- sum(base_pred$var1.var, na.rm = TRUE)
       }
@@ -445,7 +447,7 @@ ps_candidate_network <- function(existing_points, candidates,
                  summary = target_summary)
 }
 
-#' Evaluate explicit interpolation sensitivity scenarios
+#' Compare maps made with different settings
 #'
 #' @param points Groundwater-head points.
 #' @param method Interpolation method.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/regions-profiles.R
 \name{ps_surface_profile}
 \alias{ps_surface_profile}
-\title{Extract one or more surface profiles along explicit lines}
+\title{Read surface values along a line}
 \usage{
 ps_surface_profile(
   lines,
@@ -28,7 +28,7 @@ ps_surface_profile(
 A \code{potentiomap_profile} with monotonically increasing chainage.
 }
 \description{
-Extract one or more surface profiles along explicit lines
+Read surface values along a line
 }
 \examples{
 data("synthetic_wells", "synthetic_transect")

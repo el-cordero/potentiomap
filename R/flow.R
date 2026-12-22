@@ -29,6 +29,11 @@
 #'   extraction.
 #' @param max_shortening Positive maximum number of length halvings.
 #' @param overwrite Overwrite gradient files when `out_dir` is supplied.
+#' @param head_unit Optional unit of the surface values (`"m"` or `"ft"`). When
+#'   omitted, the unit recorded by [ps_make_points()] is used. When the head unit
+#'   and the CRS unit are both known and differ, for example feet of head on a
+#'   metre grid, gradients are converted to a dimensionless ratio. When the head
+#'   unit is unknown it is assumed to match the CRS unit.
 #'
 #' @return A list containing at least `raster`, `points`, and `arrows`, plus
 #'   `tips`, `bases`, `validation`, and `validation_summary`.
@@ -49,7 +54,8 @@ ps_flow_arrows <- function(surface, res_factor = 7, scale = 50,
                            endpoint_action = c("flag", "shorten", "drop", "none"),
                            endpoint_tolerance = 1e-6,
                            endpoint_extraction = c("bilinear", "simple"),
-                           max_shortening = 12L, overwrite = TRUE) {
+                           max_shortening = 12L, overwrite = TRUE,
+                           head_unit = NULL) {
   endpoint_action <- match.arg(endpoint_action)
   endpoint_extraction <- match.arg(endpoint_extraction)
   .validate_integer(res_factor, "res_factor", lower = 0)
@@ -64,7 +70,8 @@ ps_flow_arrows <- function(surface, res_factor = 7, scale = 50,
               "potentiomap_input_error")
   }
   r <- .as_surface(surface)
-  .require_crs(r, "surface")
+  .require_projected(r, "surface", allow_geographic = TRUE)
+  unit_factor <- .gradient_unit_factor(surface, head_unit)
   gwe <- r
   names(gwe) <- "gwe"
   slope_capture <- try(terra::terrain(gwe, v = "slope", unit = "radians"),
@@ -72,7 +79,7 @@ ps_flow_arrows <- function(surface, res_factor = 7, scale = 50,
   slope_rad <- if (inherits(slope_capture, "try-error")) {
     terra::terrain(gwe, v = "slope", unit = "degrees") * pi / 180
   } else slope_capture
-  igrad <- tan(slope_rad)
+  igrad <- tan(slope_rad) * unit_factor
   aspect <- terra::terrain(gwe, v = "aspect", unit = "degrees")
   igrad[igrad < min_gradient] <- NA
   igrad_out <- if (log_gradient) log1p(igrad) else igrad
@@ -102,12 +109,9 @@ ps_flow_arrows <- function(surface, res_factor = 7, scale = 50,
     theta <- vals$aspect * pi / 180
     lengths <- if (log_arrow) log1p(vals$igrad) else vals$igrad
     arrow_len <- lengths * mean(terra::res(sampled)) * scale
-    line_geoms <- lapply(seq_len(nrow(coords)), function(i) rbind(
-      coords[i, ],
-      c(coords[i, 1] + sin(theta[i]) * arrow_len[i],
-        coords[i, 2] + cos(theta[i]) * arrow_len[i])
-    ))
-    arrows <- terra::vect(line_geoms, type = "lines", crs = terra::crs(r))
+    arrows <- .segments_vector(
+      coords, coords + cbind(sin(theta), cos(theta)) * arrow_len, terra::crs(r)
+    )
     vals$arrow_id <- seq_len(nrow(vals))
     terra::values(arrows) <- vals
   }
@@ -250,31 +254,25 @@ print.potentiomap_arrow_validation <- function(x, ...) {
                 summary = .arrow_summary(original, nrow(kept), action)))
   }
 
-  geoms <- lapply(seq_len(nrow(arrows)), function(i) {
-    xy <- terra::crds(arrows[i], df = FALSE)
-    xy[c(1L, nrow(xy)), , drop = FALSE]
-  })
+  base <- .line_ends(arrows, "first")
+  delta <- .line_ends(arrows, "last") - base
+  tip <- base + delta
   steps <- integer(nrow(arrows))
-  for (i in which(failed)) {
-    base <- geoms[[i]][1, ]
-    delta <- geoms[[i]][2, ] - base
-    found <- FALSE
-    for (step in seq_len(max_shortening)) {
-      candidate <- rbind(base, base + delta * (0.5^step))
-      candidate_line <- terra::vect(list(candidate), type = "lines",
-                                    crs = terra::crs(arrows))
-      candidate_record <- .arrow_records(surface, candidate_line,
-                                         tolerance, extraction)
-      geoms[[i]] <- candidate
-      steps[i] <- step
-      if (candidate_record$downhill_pass) {
-        found <- TRUE
-        break
-      }
-    }
-    if (!found) steps[i] <- max_shortening
+  pending <- which(failed)
+  for (step in seq_len(max_shortening)) {
+    if (!length(pending)) break
+    tip[pending, ] <- base[pending, , drop = FALSE] +
+      delta[pending, , drop = FALSE] * 0.5^step
+    steps[pending] <- step
+    candidates <- .segments_vector(
+      base[pending, , drop = FALSE], tip[pending, , drop = FALSE],
+      terra::crs(arrows)
+    )
+    passed <- .arrow_records(surface, candidates, tolerance,
+                             extraction)$downhill_pass
+    pending <- pending[!passed]
   }
-  shortened <- terra::vect(geoms, type = "lines", crs = terra::crs(arrows))
+  shortened <- .segments_vector(base, tip, terra::crs(arrows))
   if (ncol(terra::values(arrows))) terra::values(shortened) <- terra::values(arrows)
   final <- .arrow_records(surface, shortened, tolerance, extraction)
   final$original_length <- original$original_length
@@ -335,6 +333,37 @@ print.potentiomap_arrow_validation <- function(x, ...) {
     validation_status = ifelse(downhill, "pass", "failed"),
     validation_reason = reason, stringsAsFactors = FALSE
   )
+}
+
+# Rows are the first or last vertex of each feature, in feature order.
+.line_ends <- function(lines, which = c("first", "last")) {
+  which <- match.arg(which)
+  g <- terra::geom(lines)
+  pick <- !duplicated(g[, "geom"], fromLast = which == "last")
+  out <- g[pick, c("x", "y"), drop = FALSE]
+  out[order(g[pick, "geom"]), , drop = FALSE]
+}
+
+.segments_vector <- function(from, to, crs) {
+  n <- nrow(from)
+  xy <- rbind(from, to)[order(rep(seq_len(n), 2L)), , drop = FALSE]
+  geometry <- cbind(object = rep(seq_len(n), each = 2L), part = 1,
+                    x = xy[, 1], y = xy[, 2])
+  terra::vect(geometry, type = "lines", crs = crs)
+}
+
+# Multiplier that turns (head unit / CRS unit) into a dimensionless gradient.
+.gradient_unit_factor <- function(surface, head_unit = NULL) {
+  recorded <- .ps_surface_metadata(surface)$head_unit
+  unit <- .normalize_length_unit(head_unit %||% recorded, "head_unit")
+  if (is.null(unit)) return(1)
+  head_metres <- if (unit == "ft") 0.3048 else 1
+  # terra measures distance in metres for longitude/latitude rasters.
+  crs_metres <- if (isTRUE(terra::is.lonlat(surface))) 1 else {
+    terra::linearUnits(surface)
+  }
+  if (!is.finite(crs_metres) || crs_metres <= 0) return(1)
+  head_metres / crs_metres
 }
 
 .line_finite_support <- function(surface, arrows) {
@@ -398,13 +427,7 @@ ps_arrow_vertices <- function(arrows, which = c("last", "first"),
   if (!nrow(lines)) {
     pts <- .empty_points(terra::crs(lines))
   } else {
-    verts <- lapply(seq_len(nrow(lines)), function(i) {
-      xy <- terra::crds(lines[i], df = TRUE)
-      if (which == "last") xy[nrow(xy), c("x", "y"), drop = FALSE] else {
-        xy[1, c("x", "y"), drop = FALSE]
-      }
-    })
-    verts <- do.call(rbind, verts)
+    verts <- as.data.frame(.line_ends(lines, which))
     pts <- terra::vect(verts, geom = c("x", "y"), crs = terra::crs(lines))
     if (ncol(terra::values(lines))) terra::values(pts) <- terra::values(lines)
   }

@@ -66,6 +66,70 @@ print.summary.potentiomap_result <- function(x, ...) {
   invisible(x)
 }
 
+#' Plot an interpolation result
+#'
+#' Draws a finished map from a structured result in one call: surface, contours,
+#' observations, and optionally hydraulic-gradient arrows.
+#'
+#' @param x A `potentiomap_result`.
+#' @param method Method to draw. Defaults to the first.
+#' @param interval Contour interval, or `NULL` for a readable interval chosen
+#'   from the surface range. Use `NA` to omit contours.
+#' @param arrows Draw checked hydraulic-gradient arrows.
+#' @param label_points Label the observations.
+#' @param title Plot title.
+#' @param ... Additional arguments passed to [ps_quicklook()].
+#'
+#' @return Invisibly returns `x`.
+#' @export
+#'
+#' @examples
+#' data("synthetic_wells")
+#' pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
+#'                       "well_id", "EPSG:26916")
+#' result <- ps_interpolate(pts, methods = "IDW", grid_res = 100,
+#'                          return = "result")
+#' plot(result)
+plot.potentiomap_result <- function(x, method = NULL, interval = NULL,
+                                    arrows = FALSE, label_points = FALSE,
+                                    title = NULL, ...) {
+  method <- method %||% names(x$surfaces)[1]
+  if (!is.character(method) || length(method) != 1L ||
+      !method %in% names(x$surfaces)) {
+    .ps_abort(sprintf("Method is not in this result; available: %s.",
+                      paste(names(x$surfaces), collapse = ", ")),
+              "potentiomap_input_error")
+  }
+  .ps_scalar_logical(arrows, "arrows")
+  surface <- x$surfaces[[method]]
+  if (is.null(interval)) {
+    steps <- diff(pretty(terra::minmax(surface)[, 1], n = 8))
+    interval <- if (length(steps) && steps[1] > 0) steps[1] else NA
+  }
+  contours <- if (is.na(interval)) NULL else ps_contours(surface, interval = interval)
+  symbols <- if (arrows) {
+    span <- max(terra::nrow(surface), terra::ncol(surface))
+    flow <- ps_flow_arrows(surface, res_factor = max(1L, round(span / 12)),
+                           scale = 1, endpoint_action = "none")
+    gradient <- terra::values(flow$points)$igrad
+    typical <- stats::median(gradient[is.finite(gradient)])
+    if (is.finite(typical) && typical > 0) {
+      suppressWarnings(ps_flow_arrows(
+        surface, res_factor = max(1L, round(span / 12)), scale = 0.55 / typical,
+        endpoint_action = "shorten"
+      ))
+    }
+  }
+  unit <- .ps_surface_metadata(x)$head_unit
+  ps_quicklook(
+    surface, contours = contours, points = x$fits[[method]]$points,
+    title = title %||% paste0(method, " potentiometric surface",
+                              if (!is.null(unit)) paste0(" (", unit, ")")),
+    label_points = label_points, arrows = symbols, ...
+  )
+  invisible(x)
+}
+
 #' Extract interpolation diagnostics
 #'
 #' @param x A `potentiomap_result`.

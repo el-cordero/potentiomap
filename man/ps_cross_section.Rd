@@ -2,7 +2,7 @@
 % Please edit documentation in R/regions-profiles.R
 \name{ps_cross_section}
 \alias{ps_cross_section}
-\title{Build a plot-ready potentiometric cross-section}
+\title{Build a cross-section}
 \usage{
 ps_cross_section(
   transect,
@@ -43,7 +43,7 @@ A \code{potentiomap_cross_section} object. It does not invent
 hydrostratigraphy or represent a three-dimensional numerical flow model.
 }
 \description{
-Build a plot-ready potentiometric cross-section
+Build a cross-section
 }
 \examples{
 data("synthetic_wells", "synthetic_transect")

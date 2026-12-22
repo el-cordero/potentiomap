@@ -1,4 +1,4 @@
-#' Describe prediction support and extrapolation
+#' Find where wells support the map
 #'
 #' Classifies raster cells using the training-point convex hull, distance to the
 #' nearest observation, an optional maximum distance, mask membership, and
@@ -107,20 +107,22 @@ ps_prediction_support <- function(points, surface = NULL, template = NULL,
 
   inside_hull <- terra::values(hull_r, mat = FALSE) == 1
   inside_mask <- terra::values(mask_r, mat = FALSE) == 1
-  limitations <- Map(function(hull_ok, distance_ok, mask_ok, prediction_ok) {
-    x <- character()
-    if (!hull_ok) x <- c(x, "outside_training_hull")
-    if (!distance_ok) x <- c(x, "beyond_maximum_distance")
-    if (!mask_ok) x <- c(x, "outside_mask")
-    if (!prediction_ok) x <- c(x, "prediction_unavailable")
-    x
-  }, inside_hull, within_distance, inside_mask, finite_prediction)
-  support_class <- vapply(limitations, function(x) {
+  limits <- cbind(
+    outside_training_hull = !inside_hull,
+    beyond_maximum_distance = !within_distance,
+    outside_mask = !inside_mask,
+    prediction_unavailable = !finite_prediction
+  )
+  limits[is.na(limits)] <- TRUE
+  # Sixteen combinations at most, so label each pattern once.
+  pattern <- as.integer(limits %*% c(1, 2, 4, 8)) + 1L
+  patterns <- lapply(0:15, function(k) colnames(limits)[bitwAnd(k, c(1L, 2L, 4L, 8L)) > 0L])
+  support_class <- vapply(patterns, function(x) {
     if (!length(x)) "supported" else if (length(x) == 1L) x else "multiple_limitations"
-  }, character(1))
-  reasons <- vapply(limitations, function(x) {
+  }, character(1))[pattern]
+  reasons <- vapply(patterns, function(x) {
     if (!length(x)) "supported" else paste(x, collapse = ";")
-  }, character(1))
+  }, character(1))[pattern]
   stable_classes <- c(
     "supported", "outside_training_hull", "beyond_maximum_distance",
     "outside_mask", "prediction_unavailable", "multiple_limitations"
@@ -167,5 +169,47 @@ ps_prediction_support <- function(points, surface = NULL, template = NULL,
 print.potentiomap_support <- function(x, ...) {
   cat("<potentiomap_support>\n")
   print(x$summary, row.names = FALSE)
+  invisible(x)
+}
+
+#' Plot prediction support
+#'
+#' Maps where a surface is backed by nearby observations and where it is
+#' extrapolated or otherwise limited.
+#'
+#' @param x A `potentiomap_support` result from [ps_prediction_support()].
+#' @param points Draw the observations.
+#' @param main Plot title.
+#' @param ... Additional arguments passed to [terra::plot()].
+#'
+#' @return Invisibly returns `x`.
+#' @export
+#'
+#' @examples
+#' data("synthetic_wells")
+#' pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
+#'                       "well_id", "EPSG:26916")
+#' surface <- ps_interpolate(pts, methods = "IDW", grid_res = 200)$IDW
+#' plot(ps_prediction_support(pts, surface = surface, max_distance = 700))
+plot.potentiomap_support <- function(x, points = TRUE,
+                                     main = "Prediction support", ...) {
+  .ps_scalar_logical(points, "points")
+  colors <- c(
+    supported = "#2f7f79", outside_training_hull = "#e3b56b",
+    beyond_maximum_distance = "#cf7f4a", outside_mask = "#d9dee1",
+    prediction_unavailable = "#f3f5f6", multiple_limitations = "#9b4a3c"
+  )
+  present <- x$summary$support_class[x$summary$cells > 0]
+  labels <- c(
+    supported = "Supported", outside_training_hull = "Outside wells",
+    beyond_maximum_distance = "Too far from a well", outside_mask = "Outside mask",
+    prediction_unavailable = "No prediction", multiple_limitations = "Several limits"
+  )
+  terra::plot(
+    x$rasters[["support_class_code"]], type = "classes",
+    levels = unname(labels[present]), col = unname(colors[present]),
+    main = main, mar = c(3, 3, 2, 10), ...
+  )
+  if (points) terra::points(x$points, pch = 21, bg = "white", cex = 0.8)
   invisible(x)
 }

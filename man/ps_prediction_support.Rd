@@ -2,7 +2,7 @@
 % Please edit documentation in R/support.R
 \name{ps_prediction_support}
 \alias{ps_prediction_support}
-\title{Describe prediction support and extrapolation}
+\title{Find where wells support the map}
 \usage{
 ps_prediction_support(
   points,

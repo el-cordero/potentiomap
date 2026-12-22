@@ -2,7 +2,7 @@
 % Please edit documentation in R/change-network-sensitivity.R
 \name{ps_candidate_network}
 \alias{ps_candidate_network}
-\title{Rank explicit candidate monitoring locations with recorded constraints}
+\title{Rank candidate sites for new wells}
 \usage{
 ps_candidate_network(
   existing_points,
@@ -39,7 +39,8 @@ ps_candidate_network(
 
 \item{allowed_area, exclusion_area}{Spatial constraints.}
 
-\item{cost}{Optional finite positive candidate costs.}
+\item{cost}{Optional finite positive candidate costs. Costs are reported as
+\code{gain_per_unit_cost} and do not change the ranking.}
 
 \item{user_score}{Optional supplied scores.}
 
@@ -50,7 +51,7 @@ A \code{potentiomap_candidate_network} object. The greedy sequence is not
 claimed to be globally optimal or to identify drillable sites.
 }
 \description{
-Rank explicit candidate monitoring locations with recorded constraints
+Rank candidate sites for new wells
 }
 \examples{
 data("synthetic_wells", "synthetic_candidate_sites")

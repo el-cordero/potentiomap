@@ -2,7 +2,7 @@
 % Please edit documentation in R/outputs.R
 \name{ps_quicklook}
 \alias{ps_quicklook}
-\title{Draw a quicklook surface plot}
+\title{Draw a potentiometric-surface map}
 \usage{
 ps_quicklook(
   surface,
@@ -16,7 +16,10 @@ ps_quicklook(
   res = 180,
   contour_units = NULL,
   label_contours = TRUE,
-  overwrite = TRUE
+  overwrite = TRUE,
+  arrows = NULL,
+  col = grDevices::hcl.colors(64, "RdYlBu", rev = TRUE),
+  ...
 )
 }
 \arguments{
@@ -39,17 +42,31 @@ ps_quicklook(
 \item{label_contours}{Draw contour labels.}
 
 \item{overwrite}{Overwrite \code{file} when it exists.}
+
+\item{arrows}{Optional result of \code{\link[=ps_flow_arrows]{ps_flow_arrows()}}, or its \code{arrows} layer.}
+
+\item{col}{Surface colors, ordered from low to high head.}
+
+\item{...}{Additional arguments passed to \code{\link[terra:plot]{terra::plot()}} for the surface,
+such as \code{range} to share one color scale between maps.}
 }
 \value{
 Invisibly returns \code{file}.
 }
 \description{
-Draw a quicklook surface plot
+Draws a surface with optional contours, observations, and hydraulic-gradient
+arrows, on the current device or straight to a PNG. Low heads are blue and
+high heads are red. Well labels that would overprint an earlier label are
+skipped, so a crowded map stays readable.
 }
 \examples{
 data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
-surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
-ps_quicklook(surface, points = pts, title = "Synthetic IDW")
+surface <- ps_interpolate(pts, methods = "IDW", grid_res = 100)$IDW
+ps_quicklook(
+  surface, contours = ps_contours(surface), points = pts,
+  arrows = ps_flow_arrows(surface, endpoint_action = "shorten"),
+  title = "Synthetic IDW"
+)
 }

@@ -2,7 +2,7 @@
 % Please edit documentation in R/exports-reports.R
 \name{ps_export_style}
 \alias{ps_export_style}
-\title{Export open GIS style XML}
+\title{Write QGIS and SLD style files}
 \usage{
 ps_export_style(
   x,
@@ -37,11 +37,13 @@ ps_export_style(
 \item{overwrite}{Permit replacement of an existing file.}
 }
 \value{
-A \code{potentiomap_style_export} manifest. Optional properties can render
-differently among GIS versions.
+A \code{potentiomap_style_export} manifest. \code{validated} records that the file
+was read back as well-formed XML; it is not a rendering test. Optional
+properties can render differently among GIS versions. QGIS does not read
+raster colors from SLD, so use QML for QGIS rasters.
 }
 \description{
-Export open GIS style XML
+Write QGIS and SLD style files
 }
 \examples{
 r <- terra::rast(nrows = 2, ncols = 2, xmin = 0, xmax = 2,

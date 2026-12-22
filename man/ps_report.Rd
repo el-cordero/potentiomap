@@ -2,7 +2,7 @@
 % Please edit documentation in R/exports-reports.R
 \name{ps_report}
 \alias{ps_report}
-\title{Render a package-owned technical report}
+\title{Write an HTML or Word report}
 \usage{
 ps_report(
   x,
@@ -38,7 +38,7 @@ ps_report(
 An invisible report manifest.
 }
 \description{
-Render a package-owned technical report
+Write an HTML or Word report
 }
 \examples{
 data("synthetic_wells")

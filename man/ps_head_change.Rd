@@ -2,7 +2,7 @@
 % Please edit documentation in R/change-network-sensitivity.R
 \name{ps_head_change}
 \alias{ps_head_change}
-\title{Compare paired measurements and modeled head change between events}
+\title{Map head change between two events}
 \usage{
 ps_head_change(
   event_a,
@@ -38,7 +38,7 @@ A \code{potentiomap_head_change} object. Modeled head change is not a
 storage, depletion, or volumetric-change estimate.
 }
 \description{
-Compare paired measurements and modeled head change between events
+Map head change between two events
 }
 \examples{
 data("synthetic_events")

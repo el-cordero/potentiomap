@@ -2,7 +2,7 @@
 % Please edit documentation in R/points.R
 \name{ps_potentiometric_points}
 \alias{ps_potentiometric_points}
-\title{Build potentiometric points from depth-to-water measurements}
+\title{Turn depth to water into map points}
 \usage{
 ps_potentiometric_points(
   data,
@@ -38,8 +38,8 @@ ps_potentiometric_points(
 \item{surface}{A DEM \code{SpatRaster}, separate surface-elevation observations,
 or \code{NULL} when \code{surface_col} is used.}
 
-\item{surface_col}{Surface-elevation column in \code{data}, or in \code{surface} when
-\code{surface} is a point/table object.}
+\item{surface_col}{Surface-elevation column in \code{surface} when \code{surface} is a
+point/table object, otherwise in \code{data}.}
 
 \item{name_col}{Optional name column in \code{data}.}
 

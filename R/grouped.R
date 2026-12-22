@@ -56,7 +56,7 @@ ps_interpolate_grouped <- function(data, group_cols, value = "Z",
     .ps_abort("`progress` must be a function or NULL.",
               "potentiomap_input_error")
   }
-  pts <- if (inherits(data, "SpatVector") && "Z" %in% names(terra::values(data))) {
+  pts <- if (.uses_standard_z(data, value)) {
     .as_points(data, "data")
   } else {
     ps_make_points(data, x = x, y = y, value = value,

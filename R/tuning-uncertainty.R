@@ -1,18 +1,11 @@
-.ps_candidate_rows <- function(candidates, search = c("grid", "random"), seed = 1) {
+.ps_candidate_rows <- function(candidates, search = c("grid", "random"), seed = 1,
+                               n_candidates = NULL) {
   search <- match.arg(search)
   if (is.data.frame(candidates)) {
     out <- candidates
   } else if (is.list(candidates) && !is.null(names(candidates)) &&
              all(nzchar(names(candidates)))) {
-    if (search == "grid") out <- do.call(expand.grid, c(candidates, KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE))
-    else {
-      lengths <- lengths(candidates)
-      if (length(unique(lengths)) != 1L) {
-        .ps_abort("Random candidate lists must have equal-length parameter vectors or be supplied as a table.",
-                  "potentiomap_tuning_error")
-      }
-      out <- as.data.frame(candidates, stringsAsFactors = FALSE)
-    }
+    out <- do.call(expand.grid, c(candidates, KEEP.OUT.ATTRS = FALSE, stringsAsFactors = FALSE))
   } else {
     .ps_abort("`candidates` must be a data frame or a named parameter list.",
               "potentiomap_tuning_error")
@@ -20,6 +13,12 @@
   if (!nrow(out)) .ps_abort("`candidates` is empty.", "potentiomap_tuning_error")
   if (is.null(names(out)) || any(!nzchar(names(out))) || anyDuplicated(names(out))) {
     .ps_abort("Candidate parameters require unique nonempty names.", "potentiomap_tuning_error")
+  }
+  if (search == "random") {
+    size <- min(nrow(out), n_candidates %||% 10L)
+    set.seed(seed)
+    out <- out[sort(sample.int(nrow(out), size)), , drop = FALSE]
+    rownames(out) <- NULL
   }
   out$candidate_id <- .ps_stable_ids("candidate", nrow(out))
   out
@@ -93,7 +92,8 @@
         points, methods = method, design = design, folds = folds, repeats = repeats,
         template = template, mask = mask, grid_res = grid_res,
         prediction_mode = if (is.null(control$covariates)) "direct" else "raster",
-        interpolation_control = control, seed = seed
+        interpolation_control = control, seed = seed,
+        metrics = union(c("me", "mae", "rmse", "medae", "maxae"), metric)
       )
     })
     validation <- cap$value
@@ -129,16 +129,17 @@
     .ps_progress(progress, i, total, candidate_id, status)
   }
   scores <- do.call(rbind, result_rows)
-  scores$rank <- rank(ifelse(scores$eligible, scores$metric, NA_real_),
+  loss <- .ps_metric_loss(metric, scores$metric)
+  scores$rank <- rank(ifelse(scores$eligible, loss, NA_real_),
                       ties.method = "min", na.last = "keep")
   scores$selected <- FALSE
-  if (any(scores$eligible)) scores$selected[which.min(ifelse(scores$eligible, scores$metric, Inf))] <- TRUE
+  if (any(scores$eligible)) scores$selected[which.min(ifelse(scores$eligible, loss, Inf))] <- TRUE
   list(scores = scores,
        folds = if (length(fold_rows)) do.call(rbind, fold_rows) else data.frame(),
        conditions = if (length(condition_rows)) do.call(rbind, condition_rows) else .ps_empty_conditions())
 }
 
-#' Tune interpolation parameters under recorded validation partitions
+#' Tune the settings of one method
 #'
 #' Compares explicit candidate configurations using the same deterministic
 #' inner partitions. With an outer design, tuning occurs only inside each outer
@@ -151,13 +152,18 @@
 #' @param candidates Candidate table or named parameter list.
 #' @param inner_design,outer_design Inner and optional outer validation designs.
 #' @param inner_folds,outer_folds,repeats Fold and repeat counts.
-#' @param metric Objective metric minimized during selection.
+#' @param metric Objective metric: `me` (compared by absolute value), `mae`,
+#'   `rmse`, `medae`, `maxae`, or `correlation` and `r_squared`, which are
+#'   maximized.
 #' @param minimum_coverage Minimum finite-prediction coverage.
 #' @param template,mask,grid_res Fixed mapping controls.
 #' @param refit Refit the selected configuration to all observations.
 #' @param seed Deterministic seed.
 #' @param progress Optional callback.
-#' @param search Exhaustive grid or reproducible row sampling.
+#' @param search `"grid"` evaluates every candidate; `"random"` evaluates a
+#'   reproducible random sample of them.
+#' @param n_candidates Number of candidates drawn when `search = "random"`.
+#'   Defaults to 10, or all candidates when there are fewer.
 #' @param maximum_runs Maximum candidate-by-fold run guard.
 #' @return A `potentiomap_tuning` object.
 #' @examples
@@ -178,7 +184,7 @@ ps_tune_interpolation <- function(points, method, candidates,
                                   template = NULL, mask = NULL, grid_res = NULL,
                                   refit = TRUE, seed = 1, progress = NULL,
                                   search = c("grid", "random"),
-                                  maximum_runs = 1000) {
+                                  maximum_runs = 1000, n_candidates = NULL) {
   call <- match.call(); search <- match.arg(search); method <- toupper(method)
   if (length(method) != 1L || !method %in% c("TPS", "IDW", "OK", "UK")) {
     .ps_abort("`method` must be TPS, IDW, OK, or UK.", "potentiomap_tuning_error")
@@ -189,7 +195,14 @@ ps_tune_interpolation <- function(points, method, candidates,
   .validate_integer(maximum_runs, "maximum_runs", lower = 0)
   .validate_number(minimum_coverage, "minimum_coverage", lower = 0, inclusive = TRUE)
   if (minimum_coverage > 1) .ps_abort("`minimum_coverage` cannot exceed one.", "potentiomap_tuning_error")
-  table <- .ps_candidate_rows(candidates, search, seed)
+  .ps_local_rng()
+  allowed_metrics <- c("me", "mae", "rmse", "medae", "maxae", "correlation", "r_squared")
+  if (!is.character(metric) || length(metric) != 1L || !metric %in% allowed_metrics) {
+    .ps_abort(sprintf("`metric` must be one of: %s.", paste(allowed_metrics, collapse = ", ")),
+              "potentiomap_tuning_error")
+  }
+  if (!is.null(n_candidates)) .validate_integer(n_candidates, "n_candidates", lower = 0)
+  table <- .ps_candidate_rows(candidates, search, seed, n_candidates)
   planned <- nrow(table) * inner_folds * repeats * if (is.null(outer_design)) 1 else outer_folds
   if (planned > maximum_runs) .ps_abort(sprintf("Planned tuning runs (%d) exceed `maximum_runs` (%d).", planned, maximum_runs), "potentiomap_tuning_error")
   if (planned > 100L) .ps_warn(sprintf("Tuning will schedule approximately %d candidate-fold fits.", planned), "potentiomap_large_analysis_warning")
@@ -309,11 +322,53 @@ ps_tune_interpolation <- function(points, method, candidates,
        support_count = finite_count, exceedance = exceedance)
 }
 
-#' Quantify model-conditional or resampling surface variability
+# Crop and mask a template-sized raster to the footprint of a mapped surface.
+.ps_match_footprint <- function(r, surface) {
+  if (!isTRUE(terra::compareGeom(r[[1]], surface, stopOnError = FALSE))) {
+    r <- terra::crop(r, surface)
+  }
+  terra::mask(r, surface)
+}
+
+.ps_gaussian_exceedance <- function(central, standard_error, levels) {
+  if (!length(levels)) return(NULL)
+  layers <- lapply(levels, function(level) {
+    out <- central
+    terra::values(out) <- stats::pnorm(
+      (terra::values(central, mat = FALSE) - level) /
+        terra::values(standard_error, mat = FALSE)
+    )
+    out
+  })
+  out <- do.call(c, layers)
+  names(out) <- paste0("exceedance_", make.names(levels))
+  out
+}
+
+.ps_uncertainty_method <- function(available, method, approach) {
+  if (!is.null(method)) {
+    chosen <- available[match(toupper(method), toupper(available))]
+    if (length(chosen) != 1L || is.na(chosen)) {
+      .ps_abort(sprintf("Method `%s` is not in this result; available: %s.",
+                        paste(method, collapse = ", "), paste(available, collapse = ", ")),
+                "potentiomap_uncertainty_error")
+    }
+    return(chosen)
+  }
+  compatible <- switch(approach,
+    kriging_variance = , conditional_simulation = c("OK", "UK"),
+    tps_standard_error = "TPS", available)
+  found <- available[toupper(available) %in% toupper(compatible)]
+  if (length(found)) found[1] else available[1]
+}
+
+#' Map the uncertainty of a surface
 #'
 #' @param x A structured interpolation result.
 #' @param points Points used for resampling sensitivity when `x` is absent.
-#' @param method Interpolation method for resampling.
+#' @param method Which method to use when `x` holds several, or the interpolation
+#'   method for resampling. When omitted, the first method in `x` that supports
+#'   `approach` is used.
 #' @param approach Uncertainty or sensitivity approach.
 #' @param nsim Number of simulations or resamples.
 #' @param probabilities Pointwise quantile probabilities.
@@ -325,6 +380,10 @@ ps_tune_interpolation <- function(points, method, candidates,
 #' @param seed Deterministic seed.
 #' @param progress Optional callback.
 #' @param exceedance_levels Optional head levels for exceedance probability.
+#' @param simulation_nmax Nearest observations and already simulated cells used
+#'   for each cell in conditional simulation. A neighborhood set through
+#'   `kriging_control$nmax` in the original fit takes precedence. `Inf` uses
+#'   everything, which becomes very slow beyond about a thousand cells.
 #' @return A `potentiomap_uncertainty` object. Resampling products are
 #'   sensitivity summaries, not formal confidence intervals.
 #' @examples
@@ -344,7 +403,8 @@ ps_surface_uncertainty <- function(x = NULL, points = NULL, method = NULL,
                                    resampling_design = NULL, template = NULL,
                                    mask = NULL, keep_realizations = FALSE,
                                    output_directory = NULL, seed = 1,
-                                   progress = NULL, exceedance_levels = NULL) {
+                                   progress = NULL, exceedance_levels = NULL,
+                                   simulation_nmax = 40) {
   call <- match.call(); approach <- match.arg(approach)
   .validate_integer(nsim, "nsim", lower = 0); .validate_integer(seed, "seed", lower = 0)
   .ps_scalar_logical(keep_realizations, "keep_realizations")
@@ -352,15 +412,18 @@ ps_surface_uncertainty <- function(x = NULL, points = NULL, method = NULL,
       any(probabilities <= 0 | probabilities >= 1) || is.unsorted(probabilities, strictly = TRUE)) {
     .ps_abort("`probabilities` must be increasing values strictly between zero and one.", "potentiomap_uncertainty_error")
   }
-  result_method <- if (inherits(x, "potentiomap_result")) names(x$surfaces)[1] else toupper(method %||% "")
+  .ps_local_rng()
+  result_method <- if (inherits(x, "potentiomap_result")) {
+    .ps_uncertainty_method(names(x$surfaces), method, approach)
+  } else toupper(method %||% "")
   fit <- if (inherits(x, "potentiomap_result")) x$fits[[result_method]] %||% x$fits[[1]] else NULL
   output_manifest <- data.frame(); realization_manifest <- list(); realization_raster <- NULL
   if (approach == "kriging_variance") {
     if (!result_method %in% c("OK", "UK") || is.null(fit$prediction_variance) || is.null(fit$variogram_model)) {
       .ps_abort("Kriging variance requires an OK or UK result retaining prediction variance and its fitted variogram.", "potentiomap_uncertainty_error")
     }
-    variance <- fit$prediction_variance; names(variance) <- "prediction_variance"
-    standard_error <- sqrt(variance); names(standard_error) <- "prediction_standard_error"
+    variance <- .ps_match_footprint(fit$prediction_variance, x$surfaces[[result_method]]); names(variance) <- "prediction_variance"
+    standard_error <- sqrt(terra::clamp(variance, lower = 0)); names(standard_error) <- "prediction_standard_error"
     central <- x$surfaces[[result_method]]; names(central) <- "central_estimate"
     quantiles <- do.call(c, lapply(probabilities, function(p) central + stats::qnorm(p) * standard_error))
     names(quantiles) <- paste0("q", probabilities * 100)
@@ -369,14 +432,15 @@ ps_surface_uncertainty <- function(x = NULL, points = NULL, method = NULL,
                    quantiles = quantiles, lower = quantiles[[1]],
                    upper = quantiles[[terra::nlyr(quantiles)]],
                    finite_count = finite, support_count = finite,
-                   exceedance = if (length(exceedance_levels)) do.call(c, lapply(exceedance_levels, function(level) terra::app(c(central, standard_error), function(z) stats::pnorm((z[1] - level) / z[2])))) else NULL)
+                   exceedance = .ps_gaussian_exceedance(central, standard_error, exceedance_levels))
     assumptions <- "Model-conditional kriging variance under the fitted trend and variogram; this is not total hydrogeologic uncertainty."
   } else if (approach == "tps_standard_error") {
     if (result_method != "TPS" || is.null(fit$fit) || is.null(fit$grid)) {
       .ps_abort("TPS standard error requires a TPS result retaining its fields fit and prediction grid.", "potentiomap_uncertainty_error")
     }
     se <- fields::predictSE(fit$fit, as.matrix(fit$grid)); standard_error <- fit$template
-    terra::values(standard_error) <- as.numeric(se); names(standard_error) <- "tps_standard_error"
+    terra::values(standard_error) <- as.numeric(se)
+    standard_error <- .ps_match_footprint(standard_error, x$surfaces[[result_method]]); names(standard_error) <- "tps_standard_error"
     central <- x$surfaces[[result_method]]; names(central) <- "central_estimate"
     quantiles <- do.call(c, lapply(probabilities, function(p) central + stats::qnorm(p) * standard_error))
     names(quantiles) <- paste0("q", probabilities * 100)
@@ -384,28 +448,38 @@ ps_surface_uncertainty <- function(x = NULL, points = NULL, method = NULL,
     layers <- list(central = central, standard_deviation = standard_error,
                    quantiles = quantiles, lower = quantiles[[1]],
                    upper = quantiles[[terra::nlyr(quantiles)]],
-                   finite_count = finite, support_count = finite, exceedance = NULL)
+                   finite_count = finite, support_count = finite,
+                   exceedance = .ps_gaussian_exceedance(central, standard_error, exceedance_levels))
     assumptions <- "Pointwise fields smoothing-model standard errors; these do not represent all sources of uncertainty."
   } else if (approach == "conditional_simulation") {
     if (!result_method %in% c("OK", "UK") || is.null(fit$variogram_model) ||
         is.null(fit$data) || is.null(fit$newdata) || is.null(fit$formula) || is.null(fit$template)) {
       .ps_abort("Conditional simulation requires a retained supported kriging fit, trend, variogram, prediction grid, and template.", "potentiomap_uncertainty_error")
     }
+    if (!is.numeric(simulation_nmax) || length(simulation_nmax) != 1L ||
+        is.na(simulation_nmax) || simulation_nmax < 1) {
+      .ps_abort("`simulation_nmax` must be one positive number.", "potentiomap_uncertainty_error")
+    }
+    fitted_nmax <- fit$kriging_control$nmax %||% Inf
+    neighborhood <- if (is.finite(fitted_nmax)) fitted_nmax else simulation_nmax
     set.seed(seed)
     cap <- .ps_capture_run(gstat::krige(fit$formula, ~ X + Y, data = fit$data,
                                         newdata = fit$newdata,
-                                        model = fit$variogram_model, nsim = nsim))
+                                        model = fit$variogram_model, nsim = nsim,
+                                        nmax = neighborhood))
     if (!is.null(cap$error)) stop(cap$error)
     sim <- as.data.frame(cap$value)[, grep("^sim", names(cap$value)), drop = FALSE]
     realization_raster <- fit$template
     realization_raster <- do.call(c, replicate(ncol(sim), fit$template, simplify = FALSE))
     terra::values(realization_raster) <- as.matrix(sim)
+    realization_raster <- .ps_match_footprint(realization_raster, x$surfaces[[result_method]])
     names(realization_raster) <- sprintf("simulation_%04d", seq_len(ncol(sim)))
     layers <- .ps_uncertainty_layers(realization_raster, probabilities, exceedance_levels)
     realization_manifest <- data.frame(realization_id = names(realization_raster),
                                        status = "success", seed = seed,
                                        random_path = "gstat conditional Gaussian sequential simulation")
     assumptions <- "Conditional Gaussian simulation under the retained trend and variogram; nugget treatment follows the supplied gstat covariance model."
+    assumptions <- sprintf("%s Each cell used at most %s neighbors.", assumptions, format(neighborhood))
   } else {
     pts <- .ps_standard_points(points %||% if (inherits(x, "potentiomap_result")) fit$points else NULL)
     method <- toupper(method %||% result_method)
@@ -488,7 +562,7 @@ ps_surface_uncertainty <- function(x = NULL, points = NULL, method = NULL,
   out
 }
 
-#' Construct pointwise contour-uncertainty bands
+#' Show where a contour could be
 #'
 #' @param uncertainty A `potentiomap_uncertainty` object.
 #' @param levels Contour head levels.

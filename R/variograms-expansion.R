@@ -95,6 +95,12 @@ ps_variogram <- function(points, formula = Z ~ 1, cutoff = NULL, width = NULL,
                  conditions = conditions, summary = point_summary)
 }
 
+# Results store plain data frames, but gstat refuses to fit one without its class.
+.as_gstat_variogram <- function(empirical) {
+  class(empirical) <- c("gstatVariogram", "data.frame")
+  empirical
+}
+
 .ps_initial_variogram <- function(empirical, model, initial = NULL) {
   if (!is.null(initial)) {
     if (inherits(initial, "variogramModel")) return(initial)
@@ -156,7 +162,7 @@ ps_variogram_compare <- function(variogram, models = c("Sph", "Exp", "Gau", "Mat
       .ps_abort("Initial variogram parameters must be finite and nonnegative.", "potentiomap_variogram_error")
     }
     if (!is.null(anisotropy)) init <- .ps_apply_anisotropy_model(init, anisotropy)
-    cap <- .ps_capture_run(gstat::fit.variogram(empirical, init, fit.method = fit_method))
+    cap <- .ps_capture_run(gstat::fit.variogram(.as_gstat_variogram(empirical), init, fit.method = fit_method))
     fit <- cap$value; status <- if (is.null(cap$error)) "success" else "failed"
     if (!is.null(fit) && (any(!is.finite(fit$psill)) || any(fit$psill < 0) || any(!is.finite(fit$range)) || any(fit$range < 0))) status <- "invalid_fit"
     fits[[candidate_id]] <- list(model = model, initial = init, fitted = fit,
@@ -187,6 +193,11 @@ ps_variogram_compare <- function(variogram, models = c("Sph", "Exp", "Gau", "Mat
     score <- ranking$validation_rmse
   } else score <- ranking$weighted_sse
   ranking$rank <- rank(score, ties.method = "min", na.last = "keep")
+  if (!any(ranking$status == "success")) {
+    reasons <- unique(unlist(lapply(fits, function(z) if (!is.null(z$error)) conditionMessage(z$error))))
+    .ps_warn(paste(c("No variogram model could be fitted.", reasons), collapse = " "),
+             "potentiomap_variogram_warning")
+  }
   selected <- if (select && any(is.finite(score) & ranking$status == "success" & !ranking$singular)) {
     ranking$candidate_id[which.min(ifelse(ranking$status == "success" & !ranking$singular, score, Inf))]
   } else NULL
@@ -214,6 +225,11 @@ ps_variogram_compare <- function(variogram, models = c("Sph", "Exp", "Gau", "Mat
 #' @param cutoff,width Variogram controls.
 #' @param model Candidate directional model.
 #' @param minimum_pairs Minimum total pairs required for a directional fit.
+#' @details
+#' The reported ratio divides the shortest usable directional range by the
+#' longest. The two directions need not be perpendicular, so treat it as a
+#' screening value and confirm it with [ps_validate()] before mapping.
+#'
 #' @param validation Optionally request a documented isotropic/anisotropic
 #'   validation comparison (recorded as not run when no validation design is
 #'   supplied).
@@ -242,7 +258,7 @@ ps_anisotropy <- function(points, formula = Z ~ 1,
     pairs <- sum(subset$np, na.rm = TRUE); candidate_id <- sprintf("direction_%04d", i)
     if (nrow(subset) && pairs >= minimum_pairs) {
       init <- .ps_initial_variogram(subset, model)
-      cap <- .ps_capture_run(gstat::fit.variogram(subset, init, fit.method = 7))
+      cap <- .ps_capture_run(gstat::fit.variogram(.as_gstat_variogram(subset), init, fit.method = 7))
       fit <- cap$value; fd <- if (!is.null(fit)) as.data.frame(fit) else data.frame()
       range <- if (nrow(fd) && any(fd$model != "Nug")) max(fd$range[fd$model != "Nug"], na.rm = TRUE) else NA_real_
       status <- if (is.null(cap$error) && is.finite(range) && range > 0 && !isTRUE(attr(fit, "singular"))) "success" else "unstable"

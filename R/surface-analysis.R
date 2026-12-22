@@ -2,11 +2,7 @@
   template <- surfaces[[1]]
   values <- do.call(cbind, lapply(surfaces, terra::values, mat = FALSE))
   finite <- rowSums(is.finite(values))
-  out <- apply(values, 1, function(z) {
-    z <- z[is.finite(z)]
-    if (length(z) < minimum_methods) NA_real_ else fun(z)
-  })
-  r <- template; terra::values(r) <- out; names(r) <- name
+  r <- template; terra::values(r) <- .ps_row_stat(values, fun, minimum_methods); names(r) <- name
   list(raster = r, count = finite)
 }
 
@@ -69,32 +65,30 @@ ps_surface_ensemble <- function(surfaces,
   }
   values <- do.call(cbind, lapply(surfaces, terra::values, mat = FALSE))
   finite_count <- rowSums(is.finite(values)); valid <- finite_count >= minimum_methods
-  summarize <- function(z) {
-    ok <- is.finite(z)
-    if (sum(ok) < minimum_methods) return(NA_real_)
-    switch(statistic, mean = mean(z[ok]), median = stats::median(z[ok]),
-           weighted_mean = sum(z[ok] * w[ok]) / sum(w[ok]), NA_real_)
+  summarize <- function(values) {
+    if (statistic != "weighted_mean") return(.ps_row_stat(values, statistic, minimum_methods))
+    ok <- is.finite(values); filled <- ifelse(ok, values, 0)
+    out <- as.numeric(filled %*% w) / as.numeric(ok %*% w)
+    out[rowSums(ok) < minimum_methods | !is.finite(out)] <- NA_real_
+    out
   }
   template <- surfaces[[1]]
   if (statistic == "quantile") {
     ens <- lapply(probabilities, function(prob) {
       r <- template
-      terra::values(r) <- apply(values, 1, function(z) {
-        z <- z[is.finite(z)]; if (length(z) < minimum_methods) NA_real_ else
-          as.numeric(stats::quantile(z, prob, names = FALSE, type = 7))
-      })
+      terra::values(r) <- .ps_row_stat(values, prob, minimum_methods)
       names(r) <- paste0("q", format(prob, trim = TRUE)); .ps_set_metadata(r, .ps_get_metadata(template))
     })
     names(ens) <- paste0("q", probabilities)
   } else {
-    r <- template; terra::values(r) <- apply(values, 1, summarize); names(r) <- statistic
+    r <- template; terra::values(r) <- summarize(values); names(r) <- statistic
     ens <- .ps_set_metadata(r, .ps_get_metadata(template))
   }
   stat_r <- function(fun, nm, min_n = minimum_methods) .ps_cell_stats(surfaces, fun, nm, min_n)$raster
   count <- template; terra::values(count) <- finite_count; names(count) <- "finite_method_count"
-  minimum <- stat_r(min, "method_minimum"); maximum <- stat_r(max, "method_maximum")
-  sd_r <- stat_r(function(z) if (length(z) == 1L) 0 else stats::sd(z), "method_standard_deviation")
-  mad_r <- stat_r(function(z) stats::mad(z, constant = 1), "method_mad")
+  minimum <- stat_r("min", "method_minimum"); maximum <- stat_r("max", "method_maximum")
+  sd_r <- stat_r("sd", "method_standard_deviation")
+  mad_r <- stat_r("mad", "method_mad")
   if (statistic == "weighted_mean") {
     ev <- terra::values(ens, mat = FALSE); lo <- terra::values(minimum, mat = FALSE); hi <- terra::values(maximum, mat = FALSE)
     if (any(ev < lo - 1e-10 | ev > hi + 1e-10, na.rm = TRUE)) {
@@ -156,13 +150,19 @@ ps_method_disagreement <- function(surfaces,
   }
   values <- do.call(cbind, lapply(surfaces, terra::values, mat = FALSE)); countv <- rowSums(is.finite(values))
   template <- surfaces[[1]]; count <- template; terra::values(count) <- countv; names(count) <- "finite_method_count"
-  funs <- list(range = function(z) diff(range(z)), sd = function(z) if (length(z) == 1L) 0 else stats::sd(z),
-               mad = function(z) stats::mad(z, constant = 1),
-               mean_pairwise_absolute = function(z) if (length(z) < 2L) NA_real_ else mean(abs(stats::dist(z))))
+  mean_pairwise <- function() {
+    combos <- utils::combn(ncol(values), 2L)
+    d <- abs(values[, combos[1, ], drop = FALSE] - values[, combos[2, ], drop = FALSE])
+    d[!is.finite(d)] <- NA_real_
+    out <- rowMeans(d, na.rm = TRUE)
+    out[!is.finite(out) | countv < minimum_methods] <- NA_real_
+    out
+  }
   rasters <- lapply(head_measures, function(nm) {
-    r <- template; terra::values(r) <- apply(values, 1, function(z) {
-      z <- z[is.finite(z)]; if (length(z) < minimum_methods) NA_real_ else funs[[nm]](z)
-    }); names(r) <- paste0("method_", nm); r
+    r <- template
+    terra::values(r) <- if (nm == "mean_pairwise_absolute") mean_pairwise() else
+      .ps_row_stat(values, nm, minimum_methods)
+    names(r) <- paste0("method_", nm); r
   }); names(rasters) <- head_measures; rasters$count <- count
   pairs <- utils::combn(names(surfaces), 2, simplify = FALSE)
   pair_rows <- lapply(seq_along(pairs), function(i) {
@@ -187,8 +187,8 @@ ps_method_disagreement <- function(surfaces,
         maximum_direction_difference = if (any(is.finite(d))) max(d, na.rm = TRUE) else NA_real_)
     }
     direction_summary <- do.call(rbind, direction_pairs)
-    med <- template; terra::values(med) <- apply(direction_values, 1, function(z) if (sum(is.finite(z))) stats::median(z, na.rm = TRUE) else NA_real_); names(med) <- "median_direction_disagreement"
-    mx <- template; terra::values(mx) <- apply(direction_values, 1, function(z) if (sum(is.finite(z))) max(z, na.rm = TRUE) else NA_real_); names(mx) <- "maximum_direction_disagreement"
+    med <- template; terra::values(med) <- .ps_row_stat(direction_values, "median"); names(med) <- "median_direction_disagreement"
+    mx <- template; terra::values(mx) <- .ps_row_stat(direction_values, "max"); names(mx) <- "maximum_direction_disagreement"
     flat_mask <- template; terra::values(flat_mask) <- as.integer(flatv); names(flat_mask) <- "flat_or_undefined_gradient"
     rasters$median_gradient_direction <- med; rasters$maximum_gradient_direction <- mx
   }

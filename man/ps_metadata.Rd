@@ -2,7 +2,7 @@
 % Please edit documentation in R/metadata.R
 \name{ps_metadata}
 \alias{ps_metadata}
-\title{Inspect scientific metadata}
+\title{See the units and datum attached to points}
 \usage{
 ps_metadata(x)
 }
