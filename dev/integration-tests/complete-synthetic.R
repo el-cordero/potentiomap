@@ -101,7 +101,6 @@ section <- ps_cross_section(transect, interpolation$surfaces$IDW, land,
 
 output_dir <- tempfile("potentiomap-integration-")
 dir.create(output_dir)
-on.exit(unlink(output_dir, recursive = TRUE), add = TRUE)
 style <- ps_export_style(interpolation$surfaces$IDW,
                          file.path(output_dir, "head.qml"), "qml",
                          "head_raster", units = "m")
