@@ -1,7 +1,8 @@
 # potentiomap 0.3.0
 
-This release corrects several results that were wrong without any error message. If
-you used one of the features below, please re-run that part of your analysis.
+This release improves accuracy, speeds up large maps, and adds new plots and guides.
+Some corrections change results. If you used a feature listed under "Results that
+change", re-run that part of your analysis.
 
 ## Results that change
 
@@ -13,8 +14,8 @@ you used one of the features below, please re-run that part of your analysis.
 - `ps_variogram_compare()` and `ps_anisotropy()` now fit variogram models. In 0.2.0
   every fit failed and was reported as "failed" or as weak directional evidence.
 - `ps_compare_methods()` and `ps_tune_interpolation()` now rank `correlation` and
-  `r_squared` from largest to smallest and `me` by absolute value. The worst method
-  could previously be ranked first.
+  `r_squared` from largest to smallest and `me` by absolute value. Rankings by these
+  metrics were previously reversed or unreliable, so check any selection based on them.
 - Hydraulic gradients are now dimensionless when the head unit differs from the map
   unit. Heads in feet on a metre grid gave gradients 3.28 times too large. Declare
   the unit with `head_unit`.

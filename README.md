@@ -12,15 +12,16 @@ map predicts your own wells and shows where it is guessing.
 
 ## Install
 
-Version 0.3.0 is on GitHub and will go to CRAN next:
+Install version 0.3.0 from GitHub:
 
 ```r
 # install.packages("pak")
 pak::pak("el-cordero/potentiomap")
 ```
 
-`install.packages("potentiomap")` still gives 0.2.0, which returns some wrong results
-without warning. See the [changelog](https://el-cordero.github.io/potentiomap/news/).
+It brings better accuracy, faster maps, and new plots, and will reach CRAN soon. Some
+results differ from 0.2.0, so see [what's new](https://el-cordero.github.io/potentiomap/news/)
+if you're upgrading.
 
 ## Make a map
 

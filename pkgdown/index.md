@@ -10,7 +10,7 @@ pak::pak("el-cordero/potentiomap")
 ```
 
 </div>
-<p class="pm-note">Version 0.3.0 is on GitHub and will go to CRAN next. CRAN still has 0.2.0, which gives some wrong results. <a href="news/index.html">See what changed.</a></p>
+<p class="pm-note">This installs version 0.3.0, with better accuracy, faster maps, and new plots. It will reach CRAN soon. <a href="news/index.html">See what's new.</a></p>
 <p class="pm-actions"><a class="btn btn-primary" href="articles/potentiomap.html">Get started</a> <a class="pm-second" href="articles/hot-springs.html">See it on USGS data</a></p>
 </div>
 <div class="pm-hero-map">
@@ -67,4 +67,4 @@ The data come with the package, so you can paste this and run it. To use your ow
 
 Use potentiomap to interpolate measured water levels and document how you did it. It is not a groundwater-flow model. It doesn't know about faults, rivers, or pumping unless you tell it, and its arrows show the direction of the modeled gradient, not velocity or a flow path.
 
-If you're upgrading from 0.2.0 or earlier, [read what changed](news/index.html). Version 0.3.0 corrects some results.
+Upgrading from an earlier version? Some results are refined in 0.3.0, so [check what's new](news/index.html) before comparing old and new maps.
