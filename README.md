@@ -12,11 +12,15 @@ map predicts your own wells and shows where it is guessing.
 
 ## Install
 
+Version 0.3.0 is on GitHub and will go to CRAN next:
+
 ```r
-install.packages("potentiomap")
+# install.packages("pak")
+pak::pak("el-cordero/potentiomap")
 ```
 
-For the development version, use `pak::pak("el-cordero/potentiomap")`.
+`install.packages("potentiomap")` still gives 0.2.0, which returns some wrong results
+without warning. See the [changelog](https://el-cordero.github.io/potentiomap/news/).
 
 ## Make a map
 

@@ -47,6 +47,7 @@ main blockquote p { margin: .3rem 0; }
 .pm-install { max-width: 26rem; }
 .pm-install pre { font-size: .95rem; margin: 0; }
 .pm-hero .logo { display: none; }
+.pm-note { font-size: .93rem; color: var(--pm-muted); max-width: 46ch; margin: .8rem 0 0; }
 .pm-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 1.4rem; margin: 1.3rem 0 0; }
 .pm-actions .btn { font-weight: 650; padding: .6rem 1.15rem; }
 .pm-hero-map img { width: 100%; height: auto; display: block; background: none; border: 0; }

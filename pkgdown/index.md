@@ -5,10 +5,12 @@
 <div class="pm-install">
 
 ```r
-install.packages("potentiomap")
+# install.packages("pak")
+pak::pak("el-cordero/potentiomap")
 ```
 
 </div>
+<p class="pm-note">Version 0.3.0 is on GitHub and will go to CRAN next. CRAN still has 0.2.0, which gives some wrong results. <a href="news/index.html">See what changed.</a></p>
 <p class="pm-actions"><a class="btn btn-primary" href="articles/potentiomap.html">Get started</a> <a class="pm-second" href="articles/hot-springs.html">See it on USGS data</a></p>
 </div>
 <div class="pm-hero-map">

@@ -22,8 +22,9 @@ This guide takes a table of wells to a finished potentiometric map. It uses 32
 made-up wells that ship with the package, so you can paste every line and get the
 same result. It takes about five minutes.
 
+[Install the package](https://el-cordero.github.io/potentiomap/) first, then load it:
+
 ```{r, eval=FALSE}
-install.packages("potentiomap")
 library(potentiomap)
 ```
 
