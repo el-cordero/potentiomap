@@ -89,6 +89,7 @@ result <- ps_interpolate_grouped(
   name_col = "well_id", crs = "EPSG:26916",
   methods = "IDW", grid_res = 300
 )
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 result$manifest
 #>    event  unit      group_id method input_count retained_count  status
 #> 1 autumn lower autumn__lower    IDW           8              8 success

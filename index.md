@@ -1,143 +1,104 @@
-# potentiomap
+# Potentiometric maps from well measurements
 
-![potentiomap hexagon logo](reference/figures/logo.png)
-
-`potentiomap` turns groundwater-level observations into auditable
-potentiometric-surface analyses, validation and uncertainty summaries,
-monitoring-network diagnostics, contours, profiles, and GIS-ready
-products.
-
-[Website](https://el-cordero.github.io/potentiomap/) ·
-[Examples](https://el-cordero.github.io/potentiomap/articles/) ·
-[Function
-reference](https://el-cordero.github.io/potentiomap/reference/) ·
-[Source](https://github.com/el-cordero/potentiomap) ·
-[Issues](https://github.com/el-cordero/potentiomap/issues) ·
-[CRAN](https://CRAN.R-project.org/package=potentiomap)
-
-## What it provides
-
-- preparation of measured head and positive depth-to-water observations;
-- observation QA, monitoring-event selection, and explicit screen
-  grouping;
-- TPS, IDW, ordinary-kriging, universal-kriging, and custom
-  interpolation;
-- variograms, external drift, validation, nested tuning, and retained
-  fits;
-- prediction support, model-conditional uncertainty, method ensembles,
-  and disagreement summaries;
-- event change, vertical gradients, well influence, network thinning,
-  and constrained candidate-site ranking;
-- depth surfaces, transect profiles, and plot-ready cross-sections;
-- contours that can be divided into supported, approximate, and
-  unsupported sections using user-defined criteria;
-- checked downgradient arrow symbols, open GIS styles, and technical
-  reports.
-
-Existing surface and contour workflows remain available with their
-ordinary return values. Rich result objects are optional when
-diagnostics, support, and manifests are needed.
-
-![Two synthetic maps: a potentiometric surface with observation wells,
-contours, and model-gradient arrows; and contour segments drawn with
-line patterns for user-defined support
-classes.](reference/figures/home-overview.png)
-
-A reproducible overview from the installed synthetic data: a fitted
-surface (left) and checked model-gradient symbols with contours (right).
-Arrow length is a display convention, not groundwater velocity or a
-traced flow path.
-
-## Installation
-
-> **Version note:** CRAN currently serves `potentiomap` 0.1.0. This
-> website documents 0.2.0 while that release is being reviewed. Use CRAN
-> for the published release, or install the 0.2.0 source from GitHub
-> when you need the features documented here.
+potentiomap is an R package that turns water levels into a contoured
+surface with gradient arrows, then shows you where the map is backed by
+data and where it is guessing.
 
 ``` r
 
-install.packages("potentiomap")
-```
-
-``` r
-
-install.packages("pak")
+# install.packages("pak")
 pak::pak("el-cordero/potentiomap")
 ```
 
-## Minimal workflow
+This installs version 0.3.0, with better accuracy, faster maps, and new
+plots. It will reach CRAN soon. [See what’s
+new.](https://el-cordero.github.io/potentiomap/news/index.md)
+
+[Get
+started](https://el-cordero.github.io/potentiomap/articles/potentiomap.md)
+[See it on USGS
+data](https://el-cordero.github.io/potentiomap/articles/hot-springs.md)
+
+![Potentiometric surface with one-metre contours from 164 to 173 metres.
+Head is high in the southwest, shown in red, and low in the northeast,
+shown in blue. Arrows point down the gradient and white circles mark
+wells.](hero-map.png)
+
+## A map in three calls
 
 ``` r
 
 library(potentiomap)
 
-data("synthetic_wells")
-points <- ps_make_points(
+wells <- ps_make_points(
   synthetic_wells,
-  x = "x", y = "y", value = "gw_elevation",
-  name_col = "well_id", crs = "EPSG:26916"
+  x = "x", y = "y", value = "gw_elevation", name_col = "well_id",
+  crs = "EPSG:26916", head_unit = "m"
 )
 
-surface <- ps_interpolate(points, methods = "TPS", grid_res = 100)$TPS
-contours <- ps_contours(surface, interval = 1)
-ps_quicklook(surface, contours = contours, points = points)
+result <- ps_interpolate(wells, methods = "TPS", grid_res = 50,
+                         mask = ps_sample_aoi(), return = "result")
+
+plot(result, arrows = TRUE)
 ```
 
-For complete, executable walkthroughs with printed outputs and maps, use
-the [Examples](https://el-cordero.github.io/potentiomap/articles/)
-section:
+The data come with the package, so you can paste this and run it. To use
+your own wells, change the column names and the coordinate system.
 
-- [Five-minute quick
-  start](https://el-cordero.github.io/potentiomap/articles/quick-start.html)
-- [Compare interpolation
-  methods](https://el-cordero.github.io/potentiomap/articles/interpolation-methods.html)
-- [Diagnostics and prediction
-  support](https://el-cordero.github.io/potentiomap/articles/diagnostics-and-support.html)
-- [Contours and hydraulic-gradient
-  arrows](https://el-cordero.github.io/potentiomap/articles/contours-and-arrows.html)
-- [Expanded 0.2.0 validation, uncertainty, monitoring-network, and
-  profile articles](https://el-cordero.github.io/potentiomap/articles/)
-- [Public USGS groundwater
-  example](https://el-cordero.github.io/potentiomap/articles/real-world-usgs.html)
-- [Output
-  gallery](https://el-cordero.github.io/potentiomap/articles/output-gallery.html)
+## What do you need to do?
 
-## Scientific scope
+### Prepare
 
-`potentiomap` is not a groundwater-flow or contaminant-transport model.
-Interpolated surfaces depend on monitoring-network geometry, data
-quality, aquifer selection, screened intervals, boundary conditions, and
-method assumptions.
+[Load heads or depth to
+water](https://el-cordero.github.io/potentiomap/articles/prepare-data.md),
+in metres or feet, with a DEM or surveyed elevations.
 
-Prediction-support classes describe support available for a mapped
-result; they do not establish that a contour is correct and are not
-statistical confidence intervals. Hydraulic-gradient arrows point toward
-decreasing modeled head. Their length is a display convention, not
-velocity, travel time, or a traced groundwater path.
+[Clean up monitoring
+records](https://el-cordero.github.io/potentiomap/articles/check-records.md)
+and pick one round and one aquifer.
 
-Cross-validation describes its recorded prediction task, not automatic
-area-wide map accuracy. Kriging variance is model conditional, method
-spread is not statistical uncertainty, modeled head change is not
-storage change, and network rankings are not globally optimal drilling
-plans.
+### Map
 
-## Documentation and support
+[Choose a
+method](https://el-cordero.github.io/potentiomap/articles/choose-a-method.md)
+by testing each one on your own wells.
 
-- [Documentation](https://el-cordero.github.io/potentiomap/)
-- [Function
-  reference](https://el-cordero.github.io/potentiomap/reference/)
-- [Issue tracker](https://github.com/el-cordero/potentiomap/issues)
-- [Contributing
-  guide](https://github.com/el-cordero/potentiomap/blob/main/CONTRIBUTING.md)
-- [Code of
-  Conduct](https://github.com/el-cordero/potentiomap/blob/main/CODE_OF_CONDUCT.md)
-- [Support
-  guide](https://github.com/el-cordero/potentiomap/blob/main/SUPPORT.md)
-- [Security
-  policy](https://github.com/el-cordero/potentiomap/blob/main/SECURITY.md)
+[Draw contours and
+arrows](https://el-cordero.github.io/potentiomap/articles/contours-and-arrows.md),
+dashed where wells are sparse.
 
-Do not post confidential well coordinates, client data, private site
-identifiers, or restricted environmental data in public issues.
+### Question it
 
-Run `citation("potentiomap")` for the package citation.
+[Map the
+uncertainty](https://el-cordero.github.io/potentiomap/articles/trust.md),
+and see where methods disagree.
+
+[Review it before you
+sign](https://el-cordero.github.io/potentiomap/articles/interpretation.md)
+with a ten-point checklist.
+
+### Go further
+
+[Compare
+events](https://el-cordero.github.io/potentiomap/articles/events.md) and
+calculate vertical gradients.
+
+[Evaluate your
+network](https://el-cordero.github.io/potentiomap/articles/network.md)
+and rank sites for new wells.
+
+[Export to QGIS or
+ArcGIS](https://el-cordero.github.io/potentiomap/articles/export.md), or
+write a report.
+
+## Is it the right tool?
+
+Use potentiomap to interpolate measured water levels and document how
+you did it. It is not a groundwater-flow model. It doesn’t know about
+faults, rivers, or pumping unless you tell it, and its arrows show the
+direction of the modeled gradient, not velocity or a flow path.
+
+Upgrading from an earlier version? Some results are refined in 0.3.0, so
+[check what’s
+new](https://el-cordero.github.io/potentiomap/news/index.md) before
+comparing old and new maps.

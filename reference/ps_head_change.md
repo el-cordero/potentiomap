@@ -1,6 +1,6 @@
-# Compare paired measurements and modeled head change between events
+# Map head change between two events
 
-Compare paired measurements and modeled head change between events
+Map head change between two events
 
 ## Usage
 
@@ -64,6 +64,7 @@ b <- subset(synthetic_events, event == "autumn")
 pa <- ps_make_points(a, "x", "y", "head", "well_id", "EPSG:26916")
 pb <- ps_make_points(b, "x", "y", "head", "well_id", "EPSG:26916")
 change <- ps_head_change(pa, pb, "well_id", method = "IDW", grid_res = 300)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 change$summary
 #>   event_a_wells event_b_wells paired_wells event_a_only event_b_only
 #> 1            18            18           16            2            2

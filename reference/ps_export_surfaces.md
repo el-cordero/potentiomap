@@ -1,4 +1,4 @@
-# Export potentiometric-surface products
+# Export surfaces, contours, and maps
 
 Writes deterministic GeoTIFF, vector, contour-manifest, quicklook,
 support, and diagnostic products only when an output directory is
@@ -93,11 +93,12 @@ data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 surfaces <- ps_interpolate(pts, methods = "IDW", grid_res = 200)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 ps_export_surfaces(surfaces, tempdir(), points = pts)
 #>   method                             raster                            contours
-#> 1    IDW /tmp/Rtmp0c0xKz/gw_IDW_surface.tif /tmp/Rtmp0c0xKz/gw_IDW_contours.shp
+#> 1    IDW /tmp/RtmphKsWZv/gw_IDW_surface.tif /tmp/RtmphKsWZv/gw_IDW_contours.shp
 #>                              quicklook
-#> 1 /tmp/Rtmp0c0xKz/gw_IDW_quicklook.png
+#> 1 /tmp/RtmphKsWZv/gw_IDW_quicklook.png
 #>                              contour_manifest
-#> 1 /tmp/Rtmp0c0xKz/gw_IDW_contour_manifest.csv
+#> 1 /tmp/RtmphKsWZv/gw_IDW_contour_manifest.csv
 ```

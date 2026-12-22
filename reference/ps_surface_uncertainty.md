@@ -1,6 +1,6 @@
-# Quantify model-conditional or resampling surface variability
+# Map the uncertainty of a surface
 
-Quantify model-conditional or resampling surface variability
+Map the uncertainty of a surface
 
 ## Usage
 
@@ -20,7 +20,8 @@ ps_surface_uncertainty(
   output_directory = NULL,
   seed = 1,
   progress = NULL,
-  exceedance_levels = NULL
+  exceedance_levels = NULL,
+  simulation_nmax = 40
 )
 ```
 
@@ -36,7 +37,9 @@ ps_surface_uncertainty(
 
 - method:
 
-  Interpolation method for resampling.
+  Which method to use when `x` holds several, or the interpolation
+  method for resampling. When omitted, the first method in `x` that
+  supports `approach` is used.
 
 - approach:
 
@@ -78,6 +81,14 @@ ps_surface_uncertainty(
 - exceedance_levels:
 
   Optional head levels for exceedance probability.
+
+- simulation_nmax:
+
+  Nearest observations and already simulated cells used for each cell in
+  conditional simulation. A neighborhood set through
+  `kriging_control$nmax` in the original fit takes precedence. `Inf`
+  uses everything, which becomes very slow beyond about a thousand
+  cells.
 
 ## Value
 

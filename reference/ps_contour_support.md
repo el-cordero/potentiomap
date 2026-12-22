@@ -1,4 +1,4 @@
-# Classify modeled contour sections by local prediction support
+# Split contours into solid, dashed, and dotted sections
 
 Divides modeled contour lines according to user-defined spatial-support
 criteria. Sections close to groundwater observations may be classified
@@ -153,7 +153,9 @@ data("synthetic_wells")
 wells <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                         "well_id", "EPSG:26916")
 surface <- ps_interpolate(wells, methods = "IDW", grid_res = 300)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 support <- ps_prediction_support(wells, surface = surface)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 contours <- ps_contours(surface, interval = 1)
 classified <- suppressWarnings(ps_contour_support(
   contours, support = support,

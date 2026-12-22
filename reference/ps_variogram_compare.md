@@ -67,11 +67,11 @@ pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
 cmp <- ps_variogram_compare(ps_variogram(pts), c("Sph", "Exp"))
 #> Warning: 2 lag-direction bin(s) contain fewer than five pairs.
 cmp$ranking
-#>     candidate_id model status singular weighted_sse nugget partial_sill range
-#> 1 variogram_0001   Sph failed       NA           NA     NA           NA    NA
-#> 2 variogram_0002   Exp failed       NA           NA     NA           NA    NA
-#>   kappa warning_count error_count validation_rmse rank
-#> 1    NA             0           1              NA   NA
-#> 2    NA             0           1              NA   NA
+#>     candidate_id model  status singular weighted_sse     nugget partial_sill
+#> 1 variogram_0001   Sph success    FALSE 0.0001117454 0.01956243     12.38936
+#> 2 variogram_0002   Exp success    FALSE 0.0002815630 0.15852020     49.80308
+#>       range kappa warning_count error_count validation_rmse rank
+#> 1  9922.631   0.5             1           0              NA   NA
+#> 2 23836.974   0.5             1           0              NA   NA
 # Weighted SSE alone is not a predictive-performance guarantee.
 ```

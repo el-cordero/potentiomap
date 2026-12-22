@@ -1,4 +1,4 @@
-# Build potentiometric points from depth-to-water measurements
+# Turn depth to water into map points
 
 Calculates groundwater elevation from land-surface elevation and a
 documented depth convention. Surface elevation can come from a DEM, a
@@ -55,8 +55,8 @@ ps_potentiometric_points(
 
 - surface_col:
 
-  Surface-elevation column in `data`, or in `surface` when `surface` is
-  a point/table object.
+  Surface-elevation column in `surface` when `surface` is a point/table
+  object, otherwise in `data`.
 
 - name_col:
 

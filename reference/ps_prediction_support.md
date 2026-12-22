@@ -1,4 +1,4 @@
-# Describe prediction support and extrapolation
+# Find where wells support the map
 
 Classifies raster cells using the training-point convex hull, distance
 to the nearest observation, an optional maximum distance, mask
@@ -69,12 +69,14 @@ data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 surface <- ps_interpolate(pts, methods = "IDW", grid_res = 200)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 support <- ps_prediction_support(pts, surface = surface,
                                  max_distance = 1000)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 support$summary
 #>             support_class cells    percent
-#> 1               supported   173 59.8615917
-#> 2   outside_training_hull   114 39.4463668
+#> 1               supported   172 59.5155709
+#> 2   outside_training_hull   115 39.7923875
 #> 3 beyond_maximum_distance     0  0.0000000
 #> 4            outside_mask     0  0.0000000
 #> 5  prediction_unavailable     0  0.0000000

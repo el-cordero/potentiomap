@@ -1,4 +1,4 @@
-# Interpolate potentiometric surfaces
+# Interpolate a potentiometric surface
 
 Creates one raster for each requested method. Thin-plate splines
 (`"TPS"`) remain the software default for backward compatibility, but
@@ -21,7 +21,7 @@ ps_interpolate(
   mask = NULL,
   padding = NULL,
   idw_power = 2,
-  idw_nmax = 15,
+  idw_nmax = NULL,
   tps_lambda = NULL,
   kr_auto_cutoff = TRUE,
   kr_cutoff = NA_real_,
@@ -56,7 +56,10 @@ ps_interpolate(
 
 - value:
 
-  Data column name when `points` is not standardized. Defaults to `"Z"`.
+  Head column name when `points` has not been prepared with
+  [`ps_make_points()`](https://el-cordero.github.io/potentiomap/reference/ps_make_points.md).
+  Points that already carry potentiomap metadata always use their
+  standardized `Z` field. Defaults to `"Z"`.
 
 - methods:
 
@@ -81,9 +84,16 @@ ps_interpolate(
 
   Nonnegative padding around the template extent.
 
-- idw_power, idw_nmax:
+- idw_power:
 
-  Positive IDW power and optional positive maximum neighbor count.
+  Positive inverse-distance power.
+
+- idw_nmax:
+
+  Optional maximum number of nearest observations used for each IDW
+  prediction. `NULL` (the default) uses every observation. Versions
+  before 0.3.0 documented a default of 15 but ignored the argument and
+  always used every observation, so the default reproduces earlier maps.
 
 - tps_lambda:
 
@@ -174,7 +184,11 @@ ps_interpolate(
 
 - anisotropy:
 
-  Optional anisotropy parameters passed to the fitted variogram model.
+  Optional
+  [`ps_anisotropy()`](https://el-cordero.github.io/potentiomap/reference/ps_anisotropy.md)
+  result or `c(angle, ratio)`, with the angle in degrees clockwise from
+  north. The fitted range is used along that direction and multiplied by
+  the ratio across it.
 
 - kriging_control:
 
@@ -202,7 +216,9 @@ result <- ps_interpolate(
   pts, methods = c("IDW", "TPS"), grid_res = 150,
   return = "result", support = TRUE
 )
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 #> Warning: TPS GCV selected lambda 1.81248e-05 at a search boundary; inspect sensitivity and prediction support.
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 ps_surfaces(result)
 #> $IDW
 #> class       : SpatRaster

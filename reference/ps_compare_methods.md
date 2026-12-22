@@ -1,4 +1,4 @@
-# Compare validated interpolation methods
+# Rank methods by validation error
 
 Ranks adequately covered methods within an explicit validation design
 and support subset. It does not declare a universally best method and
@@ -27,7 +27,9 @@ ps_compare_methods(
 
 - metric:
 
-  One or more metric columns.
+  One or more metric columns. Error metrics rank from smallest to
+  largest, `me` ranks by absolute bias, and `correlation` and
+  `r_squared` rank from largest to smallest.
 
 - design:
 
@@ -65,9 +67,6 @@ optional selection.
 data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation", "well_id", "EPSG:26916")
 val <- ps_validate(pts, "IDW", "kfold", folds = 3, prediction_mode = "direct")
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
 ps_compare_methods(val)$ranking
 #>   method design  scope fold_id support_subset scheduled_count evaluated_count
 #> 1    IDW  kfold pooled    <NA>            all              32              32

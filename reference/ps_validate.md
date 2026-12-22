@@ -1,4 +1,4 @@
-# Validate potentiometric-surface interpolation
+# Test interpolation methods on held-out wells
 
 Evaluates requested methods under an explicit leave-one-out, k-fold,
 spatial block, cluster, user-fold, or independent validation prediction
@@ -122,9 +122,6 @@ pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 val <- ps_validate(pts, methods = "IDW", design = "kfold", folds = 3,
                    prediction_mode = "direct", seed = 7)
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
 val$metrics
 #>   method design  scope           fold_id support_subset scheduled_count
 #> 1    IDW  kfold pooled              <NA>            all              32

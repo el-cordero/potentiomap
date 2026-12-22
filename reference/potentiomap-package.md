@@ -107,3 +107,8 @@ Useful links:
 
 **Maintainer**: Elvin Cordero <elvin.cordero@seamountgeo.com>
 ([ORCID](https://orcid.org/0009-0003-8025-283X))
+
+Authors:
+
+- Elvin Cordero <elvin.cordero@seamountgeo.com>
+  ([ORCID](https://orcid.org/0009-0003-8025-283X))

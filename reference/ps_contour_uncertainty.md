@@ -1,6 +1,6 @@
-# Construct pointwise contour-uncertainty bands
+# Show where a contour could be
 
-Construct pointwise contour-uncertainty bands
+Show where a contour could be
 
 ## Usage
 

@@ -1,6 +1,6 @@
-# Validate and split an explicit hydrogeologic domain
+# Check region polygons for overlaps and gaps
 
-Validate and split an explicit hydrogeologic domain
+Check region polygons for overlaps and gaps
 
 ## Usage
 

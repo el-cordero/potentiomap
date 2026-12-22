@@ -52,5 +52,20 @@ A data frame listing written products.
 ## Examples
 
 ``` r
-# See ps_contour_support() for classification. GeoPackage is recommended.
+data("synthetic_wells")
+pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
+                      "well_id", "EPSG:26916")
+surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
+classified <- ps_contour_support(
+  ps_contours(surface), points = pts, surface = surface,
+  supported_distance = 400, approximate_distance = 900
+)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
+#> Warning: The support classification contains disconnected single-cell regions; inspect raster resolution and thresholds.
+files <- ps_export_contour_support(classified, tempdir(), "example")
+basename(files$path)
+#> [1] "example_contour_support.gpkg"          
+#> [2] "example_contour_support_summary.csv"   
+#> [3] "example_contour_support_thresholds.csv"
 ```

@@ -1,6 +1,6 @@
-# Interpolate explicit regions independently
+# Map separate regions independently
 
-Interpolate explicit regions independently
+Map separate regions independently
 
 ## Usage
 

@@ -46,6 +46,7 @@ data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 legacy <- ps_flow_arrows(surface, endpoint_action = "none")
 checked <- ps_validate_arrows(surface, legacy$arrows)
 checked$summary

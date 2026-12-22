@@ -62,6 +62,14 @@ ps_anisotropy(
 A `potentiomap_anisotropy` with empirical values, directional fits,
 major direction, minor-to-major range ratio, and conditions.
 
+## Details
+
+The reported ratio divides the shortest usable directional range by the
+longest. The two directions need not be perpendicular, so treat it as a
+screening value and confirm it with
+[`ps_validate()`](https://el-cordero.github.io/potentiomap/reference/ps_validate.md)
+before mapping.
+
 ## Examples
 
 ``` r
@@ -70,10 +78,9 @@ pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 a <- ps_anisotropy(pts, minimum_pairs = 5)
 #> Warning: 43 lag-direction bin(s) contain fewer than five pairs.
-#> Warning: Directional evidence is weak or unstable; no precise anisotropy estimate is justified.
 a$summary
 #>   major_continuity_direction minor_to_major_range_ratio usable_directions
-#> 1                         NA                         NA                 0
+#> 1                          0                  0.0990285                 4
 #>                   angle_convention
 #> 1 clockwise from North; modulo 180
 # This exploratory result is not applied automatically.

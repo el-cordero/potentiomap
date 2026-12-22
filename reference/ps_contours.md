@@ -1,4 +1,4 @@
-# Create contours and a contour-level inventory
+# Draw contours at an interval or chosen levels
 
 Extracts contour lines from a one-layer surface. The default remains a
 line `SpatVector`. The opt-in result inventories every requested level,
@@ -49,6 +49,7 @@ data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 result <- ps_contours(surface, levels = c(165, 168, 171), return = "result")
 result$manifest
 #>   requested_level surface_minimum surface_maximum       level_relation

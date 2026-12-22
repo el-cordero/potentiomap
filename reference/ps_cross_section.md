@@ -1,6 +1,6 @@
-# Build a plot-ready potentiometric cross-section
+# Build a cross-section
 
-Build a plot-ready potentiometric cross-section
+Build a cross-section
 
 ## Usage
 
@@ -71,6 +71,7 @@ data("synthetic_wells", "synthetic_transect")
 p <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                     "well_id", "EPSG:26916")
 s <- ps_interpolate(p, methods = "IDW", grid_res = 250)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 line <- terra::vect(synthetic_transect, geom = "wkt", crs = "EPSG:26916")
 section <- ps_cross_section(line, s, step = 250, vertical_exaggeration = 5)
 section$summary

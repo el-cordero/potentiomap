@@ -31,6 +31,7 @@ pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 result <- ps_interpolate(pts, methods = "IDW", grid_res = 150,
                          return = "result")
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 ps_diagnostics(result, "IDW")
 #> $formula
 #> [1] "Z ~ 1"
@@ -42,7 +43,7 @@ ps_diagnostics(result, "IDW")
 #> [1] 2
 #> 
 #> $idw_nmax
-#> [1] 15
+#> NULL
 #> 
 #> $return_status
 #> [1] "success"

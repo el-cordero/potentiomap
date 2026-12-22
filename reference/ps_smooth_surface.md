@@ -75,6 +75,7 @@ data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 s <- ps_interpolate(pts, grid_res = 100)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 #> Warning: TPS GCV selected lambda 1.81248e-05 at a search boundary; inspect sensitivity and prediction support.
 smoothed <- ps_smooth_surface(s$TPS, window_size = 5)
 smoothed

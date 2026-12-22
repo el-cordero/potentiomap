@@ -1,6 +1,6 @@
-# Evaluate explicit interpolation sensitivity scenarios
+# Compare maps made with different settings
 
-Evaluate explicit interpolation sensitivity scenarios
+Compare maps made with different settings
 
 ## Usage
 

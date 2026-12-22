@@ -1,6 +1,6 @@
-# Plot validation diagnostics with base graphics
+# Plot validation errors
 
-Plot validation diagnostics with base graphics
+Plot validation errors
 
 ## Usage
 
@@ -34,7 +34,7 @@ ps_validation_plot(
 
 - support_subset:
 
-  Support subset.
+  Support subset used by the `metric` and `coverage` plots.
 
 - display_limits:
 
@@ -59,8 +59,5 @@ Plot data invisibly.
 data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation", "well_id", "EPSG:26916")
 val <- ps_validate(pts, "IDW", "kfold", folds = 3, prediction_mode = "direct")
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
 ps_validation_plot(val, "observed_predicted")
 ```

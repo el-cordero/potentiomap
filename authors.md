@@ -7,14 +7,17 @@
 
 ## Citation
 
+Source:
+[`DESCRIPTION`](https://github.com/el-cordero/potentiomap/blob/main/DESCRIPTION)
+
 Cordero E (2026). *potentiomap: Build Potentiometric Surfaces and
-Hydraulic-Gradient Arrows*. R package version 0.2.0,
+Hydraulic-Gradient Arrows*. R package version 0.3.0,
 <https://el-cordero.github.io/potentiomap/>.
 
     @Manual{,
       title = {potentiomap: Build Potentiometric Surfaces and Hydraulic-Gradient Arrows},
       author = {Elvin Cordero},
       year = {2026},
-      note = {R package version 0.2.0},
+      note = {R package version 0.3.0},
       url = {https://el-cordero.github.io/potentiomap/},
     }

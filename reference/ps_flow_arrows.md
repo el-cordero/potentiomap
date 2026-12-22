@@ -22,7 +22,8 @@ ps_flow_arrows(
   endpoint_tolerance = 1e-06,
   endpoint_extraction = c("bilinear", "simple"),
   max_shortening = 12L,
-  overwrite = TRUE
+  overwrite = TRUE,
+  head_unit = NULL
 )
 ```
 
@@ -85,6 +86,16 @@ ps_flow_arrows(
 
   Overwrite gradient files when `out_dir` is supplied.
 
+- head_unit:
+
+  Optional unit of the surface values (`"m"` or `"ft"`). When omitted,
+  the unit recorded by
+  [`ps_make_points()`](https://el-cordero.github.io/potentiomap/reference/ps_make_points.md)
+  is used. When the head unit and the CRS unit are both known and
+  differ, for example feet of head on a metre grid, gradients are
+  converted to a dimensionless ratio. When the head unit is unknown it
+  is assumed to match the CRS unit.
+
 ## Value
 
 A list containing at least `raster`, `points`, and `arrows`, plus
@@ -105,6 +116,7 @@ data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 flow <- ps_flow_arrows(surface, res_factor = 6, scale = 30,
                        endpoint_action = "shorten")
 #> Warning: 1 hydraulic-gradient arrow endpoint(s) failed validation under `endpoint_action = "shorten"`.

@@ -1,4 +1,4 @@
-# Make groundwater observation points
+# Turn a table of heads into map points
 
 Converts a coordinate table, `sf` point object, or `terra` point vector
 to a `SpatVector` with standard `Z` and `Name` fields. Optional unit and

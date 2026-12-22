@@ -28,6 +28,7 @@ pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
 result <- ps_interpolate(pts, methods = "IDW", grid_res = 150,
                          return = "result")
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 ps_surfaces(result)
 #> $IDW
 #> class       : SpatRaster

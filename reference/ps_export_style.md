@@ -1,6 +1,6 @@
-# Export open GIS style XML
+# Write QGIS and SLD style files
 
-Export open GIS style XML
+Write QGIS and SLD style files
 
 ## Usage
 
@@ -59,8 +59,10 @@ ps_export_style(
 
 ## Value
 
-A `potentiomap_style_export` manifest. Optional properties can render
-differently among GIS versions.
+A `potentiomap_style_export` manifest. `validated` records that the file
+was read back as well-formed XML; it is not a rendering test. Optional
+properties can render differently among GIS versions. QGIS does not read
+raster colors from SLD, so use QML for QGIS rasters.
 
 ## Examples
 
@@ -71,7 +73,7 @@ file <- tempfile(fileext = ".qml")
 style <- ps_export_style(r, file, "qml", "head_raster", units = "m")
 style$manifest
 #>                                   file format  layer_type field units
-#> 1 /tmp/Rtmp0c0xKz/file1dab37268740.qml    qml head_raster  <NA>     m
+#> 1 /tmp/RtmphKsWZv/file1f3a256fd4d2.qml    qml head_raster  <NA>     m
 #>   break_count xml_root validated
 #> 1           7     qgis      TRUE
 # GIS versions can render optional style properties differently.

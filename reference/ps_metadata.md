@@ -1,4 +1,4 @@
-# Inspect scientific metadata
+# See the units and datum attached to points
 
 Returns the length-unit, vertical-reference, measurement-reference, and
 depth-sign information attached by

@@ -18,4 +18,5 @@ Specific classes include `potentiomap_input_error`,
 `potentiomap_contour_support_error`,
 `potentiomap_contour_threshold_error`,
 `potentiomap_contour_uncertainty_error`, `potentiomap_support_warning`,
+`potentiomap_metadata_warning`, `potentiomap_surface_estimate_warning`,
 and `potentiomap_export_error`.

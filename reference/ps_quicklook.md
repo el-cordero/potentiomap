@@ -1,6 +1,9 @@
-# Draw a quicklook surface plot
+# Draw a potentiometric-surface map
 
-Draw a quicklook surface plot
+Draws a surface with optional contours, observations, and
+hydraulic-gradient arrows, on the current device or straight to a PNG.
+Low heads are blue and high heads are red. Well labels that would
+overprint an earlier label are skipped, so a crowded map stays readable.
 
 ## Usage
 
@@ -17,7 +20,10 @@ ps_quicklook(
   res = 180,
   contour_units = NULL,
   label_contours = TRUE,
-  overwrite = TRUE
+  overwrite = TRUE,
+  arrows = NULL,
+  col = grDevices::hcl.colors(64, "RdYlBu", rev = TRUE),
+  ...
 )
 ```
 
@@ -63,6 +69,23 @@ ps_quicklook(
 
   Overwrite `file` when it exists.
 
+- arrows:
+
+  Optional result of
+  [`ps_flow_arrows()`](https://el-cordero.github.io/potentiomap/reference/ps_flow_arrows.md),
+  or its `arrows` layer.
+
+- col:
+
+  Surface colors, ordered from low to high head.
+
+- ...:
+
+  Additional arguments passed to
+  [`terra::plot()`](https://rspatial.github.io/terra/reference/plot.html)
+  for the surface, such as `range` to share one color scale between
+  maps.
+
 ## Value
 
 Invisibly returns `file`.
@@ -73,6 +96,12 @@ Invisibly returns `file`.
 data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
                       "well_id", "EPSG:26916")
-surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
-ps_quicklook(surface, points = pts, title = "Synthetic IDW")
+surface <- ps_interpolate(pts, methods = "IDW", grid_res = 100)$IDW
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
+ps_quicklook(
+  surface, contours = ps_contours(surface), points = pts,
+  arrows = ps_flow_arrows(surface, endpoint_action = "shorten"),
+  title = "Synthetic IDW"
+)
+#> Warning: 1 hydraulic-gradient arrow endpoint(s) failed validation under `endpoint_action = "shorten"`.
 ```

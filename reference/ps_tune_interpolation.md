@@ -1,4 +1,4 @@
-# Tune interpolation parameters under recorded validation partitions
+# Tune the settings of one method
 
 Compares explicit candidate configurations using the same deterministic
 inner partitions. With an outer design, tuning occurs only inside each
@@ -28,7 +28,8 @@ ps_tune_interpolation(
   seed = 1,
   progress = NULL,
   search = c("grid", "random"),
-  maximum_runs = 1000
+  maximum_runs = 1000,
+  n_candidates = NULL
 )
 ```
 
@@ -56,7 +57,9 @@ ps_tune_interpolation(
 
 - metric:
 
-  Objective metric minimized during selection.
+  Objective metric: `me` (compared by absolute value), `mae`, `rmse`,
+  `medae`, `maxae`, or `correlation` and `r_squared`, which are
+  maximized.
 
 - minimum_coverage:
 
@@ -80,11 +83,17 @@ ps_tune_interpolation(
 
 - search:
 
-  Exhaustive grid or reproducible row sampling.
+  `"grid"` evaluates every candidate; `"random"` evaluates a
+  reproducible random sample of them.
 
 - maximum_runs:
 
   Maximum candidate-by-fold run guard.
+
+- n_candidates:
+
+  Number of candidates drawn when `search = "random"`. Defaults to 10,
+  or all candidates when there are fewer.
 
 ## Value
 
@@ -99,12 +108,6 @@ p <- ps_make_points(synthetic_wells[1:12, ], "x", "y", "gw_elevation",
 tuned <- ps_tune_interpolation(p, "IDW", list(idw_power = c(1.5, 2)),
                                inner_design = "kfold", inner_folds = 3,
                                refit = FALSE, seed = 4)
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
-#> [inverse distance weighted interpolation]
 tuned$candidates[, c("candidate_id", "metric", "coverage", "selected")]
 #>     candidate_id   metric coverage selected
 #> 1 candidate_0001 1.336077        1    FALSE

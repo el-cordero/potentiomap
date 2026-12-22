@@ -1,6 +1,6 @@
-# Render a package-owned technical report
+# Write an HTML or Word report
 
-Render a package-owned technical report
+Write an HTML or Word report
 
 ## Usage
 
@@ -69,8 +69,8 @@ if (rmarkdown::pandoc_available()) {
   ps_report(checked, file, "html", include_session = FALSE)
 }
 #>                                    file format                        title
-#> 1 /tmp/Rtmp0c0xKz/file1dab106b9814.html   html Potentiomap technical report
+#> 1 /tmp/RtmphKsWZv/file1f3a2b49e1fa.html   html Potentiomap technical report
 #>   sections include_session include_conditions package_version
-#> 1     auto           FALSE               TRUE           0.2.0
+#> 1     auto           FALSE               TRUE           0.3.0
 # Generated reports are not professional certification.
 ```

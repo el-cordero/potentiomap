@@ -1,6 +1,6 @@
-# Evaluate reproducible monitoring-network thinning scenarios
+# Test the map with fewer wells
 
-Evaluate reproducible monitoring-network thinning scenarios
+Test the map with fewer wells
 
 ## Usage
 
@@ -70,6 +70,7 @@ p <- ps_make_points(synthetic_wells[1:10, ], "x", "y", "gw_elevation",
                     "well_id", "EPSG:26916")
 thin <- ps_network_thinning(p, retain = 0.7, method = "IDW",
                             repeats = 2, grid_res = 350, seed = 8)
+#> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 thin$summary
 #>   planned_runs unique_retained_sets duplicate_retained_sets successful_runs
 #> 1            2                    2                       0               2

@@ -1,6 +1,6 @@
-# Rank explicit candidate monitoring locations with recorded constraints
+# Rank candidate sites for new wells
 
-Rank explicit candidate monitoring locations with recorded constraints
+Rank candidate sites for new wells
 
 ## Usage
 
@@ -60,7 +60,8 @@ ps_candidate_network(
 
 - cost:
 
-  Optional finite positive candidate costs.
+  Optional finite positive candidate costs. Costs are reported as
+  `gain_per_unit_cost` and do not change the ranking.
 
 - user_score:
 
