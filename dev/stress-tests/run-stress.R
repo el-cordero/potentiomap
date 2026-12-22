@@ -47,7 +47,6 @@ tuning <- ps_tune_interpolation(p, "IDW",
 
 output_dir <- tempfile("potentiomap-stress-")
 dir.create(output_dir)
-on.exit(unlink(output_dir, recursive = TRUE), add = TRUE)
 backed <- terra::writeRaster(fit$surfaces$OK,
                              file.path(output_dir, "file-backed.tif"))
 style <- ps_export_style(backed, file.path(output_dir, "style.sld"),

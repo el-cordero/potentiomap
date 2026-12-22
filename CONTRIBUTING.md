@@ -15,3 +15,6 @@ directories.
 
 By participating, you agree to follow [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 For usage help and reproducible problems, see [SUPPORT.md](SUPPORT.md).
+
+Website figures come from `data-raw/make-figures.R`. The guides live in `vignettes/`
+(installed with the package) and `vignettes/articles/` (website only).

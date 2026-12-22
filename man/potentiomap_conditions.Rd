@@ -18,6 +18,8 @@
 \alias{potentiomap_contour_uncertainty_error}
 \alias{potentiomap_support_warning}
 \alias{potentiomap_export_error}
+\alias{potentiomap_metadata_warning}
+\alias{potentiomap_surface_estimate_warning}
 \title{potentiomap condition classes}
 \description{
 Important warnings and errors raised by potentiomap have stable S3 classes so
@@ -36,6 +38,7 @@ Specific classes include \code{potentiomap_input_error},
 \code{potentiomap_contour_support_warning},
 \code{potentiomap_contour_support_error},
 \code{potentiomap_contour_threshold_error},
-\code{potentiomap_contour_uncertainty_error}, \code{potentiomap_support_warning}, and
+\code{potentiomap_contour_uncertainty_error}, \code{potentiomap_support_warning},
+\code{potentiomap_metadata_warning}, \code{potentiomap_surface_estimate_warning}, and
 \code{potentiomap_export_error}.
 }

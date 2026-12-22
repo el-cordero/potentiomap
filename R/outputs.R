@@ -1,4 +1,4 @@
-#' Create contours and a contour-level inventory
+#' Draw contours at an interval or chosen levels
 #'
 #' Extracts contour lines from a one-layer surface. The default remains a line
 #' `SpatVector`. The opt-in result inventories every requested level, its
@@ -133,7 +133,12 @@ print.potentiomap_contour_result <- function(x, ...) {
   invisible(x)
 }
 
-#' Draw a quicklook surface plot
+#' Draw a potentiometric-surface map
+#'
+#' Draws a surface with optional contours, observations, and hydraulic-gradient
+#' arrows, on the current device or straight to a PNG. Low heads are blue and
+#' high heads are red. Well labels that would overprint an earlier label are
+#' skipped, so a crowded map stays readable.
 #'
 #' @param surface One-layer `SpatRaster`.
 #' @param contours Optional contour `SpatVector` or contour result.
@@ -145,6 +150,10 @@ print.potentiomap_contour_result <- function(x, ...) {
 #' @param contour_units Optional units appended to contour labels.
 #' @param label_contours Draw contour labels.
 #' @param overwrite Overwrite `file` when it exists.
+#' @param arrows Optional result of [ps_flow_arrows()], or its `arrows` layer.
+#' @param col Surface colors, ordered from low to high head.
+#' @param ... Additional arguments passed to [terra::plot()] for the surface,
+#'   such as `range` to share one color scale between maps.
 #'
 #' @return Invisibly returns `file`.
 #' @export
@@ -153,14 +162,20 @@ print.potentiomap_contour_result <- function(x, ...) {
 #' data("synthetic_wells")
 #' pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
 #'                       "well_id", "EPSG:26916")
-#' surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
-#' ps_quicklook(surface, points = pts, title = "Synthetic IDW")
+#' surface <- ps_interpolate(pts, methods = "IDW", grid_res = 100)$IDW
+#' ps_quicklook(
+#'   surface, contours = ps_contours(surface), points = pts,
+#'   arrows = ps_flow_arrows(surface, endpoint_action = "shorten"),
+#'   title = "Synthetic IDW"
+#' )
 ps_quicklook <- function(surface, contours = NULL, points = NULL, file = NULL,
                          title = "Potentiometric surface",
                          label_points = TRUE,
                          width = 1600, height = 1200, res = 180,
                          contour_units = NULL, label_contours = TRUE,
-                         overwrite = TRUE) {
+                         overwrite = TRUE, arrows = NULL,
+                         col = grDevices::hcl.colors(64, "RdYlBu", rev = TRUE),
+                         ...) {
   r <- .as_surface(surface)
   if (inherits(contours, "potentiomap_contour_result")) contours <- contours$contours
   for (item in c("width", "height", "res")) {
@@ -196,28 +211,25 @@ ps_quicklook <- function(surface, contours = NULL, points = NULL, file = NULL,
     discard_device <- TRUE
     on.exit(if (discard_device) grDevices::dev.off(), add = TRUE)
   }
-  terra::plot(r, main = title)
+  terra::plot(r, main = title, col = col, ...)
   if (!is.null(contours) && nrow(contours) > 0L) {
-    terra::plot(contours, add = TRUE, col = "white", lwd = 2)
-    terra::plot(contours, add = TRUE, col = "#145b70", lwd = 1)
+    terra::lines(contours, col = "#33454f", lwd = 1)
     if (label_contours) .label_contours(contours, contour_units)
   }
+  if (!is.null(arrows)) .draw_arrows(arrows)
   if (!is.null(points) && nrow(points) > 0L) {
     pts <- .as_points(points)
-    terra::plot(pts, add = TRUE, pch = 21, bg = "white", col = "black", cex = 1)
+    terra::points(pts, pch = 21, bg = "white", col = "black", cex = 0.9)
     vals <- terra::values(pts)
     if (label_points && all(c("Name", "Z") %in% names(vals))) {
       labels <- paste0(vals$Name, " (", round(vals$Z, 2), ")")
-      xy <- terra::crds(pts, df = TRUE)
-      graphics::text(xy[, 1], xy[, 2], labels = labels, pos = 3,
-                     cex = 0.7, col = "black")
+      .label_without_overlap(terra::crds(pts), labels, cex = 0.6)
     }
   }
-  graphics::grid()
   invisible(file)
 }
 
-#' Export potentiometric-surface products
+#' Export surfaces, contours, and maps
 #'
 #' Writes deterministic GeoTIFF, vector, contour-manifest, quicklook, support,
 #' and diagnostic products only when an output directory is supplied. GeoPackage
@@ -389,6 +401,50 @@ ps_export_surfaces <- function(surfaces, out_dir, out_stub = "gw",
   invisible(NULL)
 }
 
+.halo_text <- function(x, y, labels, cex = 0.7, col = "black", halo = "white") {
+  dx <- graphics::strwidth("m", cex = cex) * 0.09
+  dy <- graphics::strheight("m", cex = cex) * 0.12
+  for (angle in seq(0, 2 * pi, length.out = 9)[-9]) {
+    graphics::text(x + cos(angle) * dx, y + sin(angle) * dy, labels,
+                   cex = cex, col = halo)
+  }
+  graphics::text(x, y, labels, cex = cex, col = col)
+}
+
+.label_without_overlap <- function(xy, labels, cex = 0.6) {
+  w <- graphics::strwidth(labels, cex = cex) / 2
+  h <- graphics::strheight(labels, cex = cex) / 2
+  placed <- matrix(numeric(), 0, 4)
+  for (i in seq_along(labels)) {
+    y <- xy[i, 2] + 3.2 * h[i]
+    box <- c(xy[i, 1] - w[i], xy[i, 1] + w[i], y - 1.3 * h[i], y + 1.3 * h[i])
+    if (nrow(placed) && any(box[1] < placed[, 2] & box[2] > placed[, 1] &
+                              box[3] < placed[, 4] & box[4] > placed[, 3])) next
+    .halo_text(xy[i, 1], y, labels[i], cex = cex)
+    placed <- rbind(placed, box)
+  }
+  invisible(nrow(placed))
+}
+
+.draw_arrows <- function(arrows, col = "#111111") {
+  lines <- if (inherits(arrows, "SpatVector")) arrows else arrows$arrows
+  if (!inherits(lines, "SpatVector")) {
+    .ps_abort("`arrows` must be a ps_flow_arrows() result or its `arrows` layer.",
+              "potentiomap_input_error")
+  }
+  if (!nrow(lines)) return(invisible(NULL))
+  from <- .line_ends(lines, "first")
+  to <- .line_ends(lines, "last")
+  # Zero-length symbols make graphics::arrows() warn and show nothing.
+  usr <- graphics::par("usr")
+  keep <- sqrt(rowSums((to - from)^2)) > 1e-3 * (usr[2] - usr[1])
+  if (any(keep)) {
+    graphics::arrows(from[keep, 1], from[keep, 2], to[keep, 1], to[keep, 2],
+                     length = 0.06, col = col, lwd = 1.3)
+  }
+  invisible(NULL)
+}
+
 .label_contours <- function(contours, units = NULL) {
   level_name <- intersect(c("level", "levels", "value", "elevation"),
                           names(contours))[1]
@@ -401,10 +457,7 @@ ps_export_surfaces <- function(surfaces, out_dir, out_stub = "gw",
     if (inherits(point, "try-error") || !nrow(point)) next
     xy <- terra::crds(point, df = TRUE)
     label <- paste(format(level, trim = TRUE), units %||% "")
-    graphics::text(xy[1, 1], xy[1, 2], labels = label, cex = 0.72,
-                   col = "white", pos = 3, xpd = NA)
-    graphics::text(xy[1, 1], xy[1, 2], labels = label, cex = 0.65,
-                   col = "black", pos = 3, xpd = NA)
+    .halo_text(xy[1, 1], xy[1, 2], trimws(label), cex = 0.68, col = "#1d2b33")
   }
   invisible(NULL)
 }

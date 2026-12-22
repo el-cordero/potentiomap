@@ -2,7 +2,7 @@
 % Please edit documentation in R/outputs.R
 \name{ps_export_surfaces}
 \alias{ps_export_surfaces}
-\title{Export potentiometric-surface products}
+\title{Export surfaces, contours, and maps}
 \usage{
 ps_export_surfaces(
   surfaces,

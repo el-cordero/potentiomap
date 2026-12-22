@@ -17,6 +17,29 @@
   grDevices::colorRampPalette(palette)(n)
 }
 
+.ps_qgis_color <- function(color) {
+  paste(c(grDevices::col2rgb(color)[, 1], 255), collapse = ",")
+}
+
+# QGIS reads symbol properties from an Option map; bare Option elements are ignored.
+.ps_qgis_layer <- function(symbol, class, options, fill = NULL) {
+  layer <- xml2::xml_add_child(symbol, "layer", class = class, enabled = "1",
+                               locked = "0", pass = "0")
+  map <- xml2::xml_add_child(layer, "Option", type = "Map")
+  for (name in names(options)) {
+    xml2::xml_add_child(map, "Option", name = name, type = "QString",
+                        value = unname(options[[name]]))
+  }
+  if (!is.null(fill)) {
+    parent <- xml2::xml_attr(symbol, "name")
+    sub <- xml2::xml_add_child(layer, "symbol", type = "fill",
+                               name = paste0("@", parent, "@0"), alpha = "1",
+                               clip_to_extent = "1", force_rhr = "0")
+    .ps_qgis_layer(sub, "SimpleFill", c(color = fill, outline_style = "no", style = "solid"))
+  }
+  invisible(layer)
+}
+
 .ps_qml_document <- function(layer_type, field, units, breaks, colors) {
   root <- xml2::xml_new_root("qgis", version = "3.34", styleCategories = "Symbology|Labeling")
   if (layer_type %in% c("head_raster", "depth_raster", "support")) {
@@ -28,15 +51,49 @@
     for (i in seq_along(breaks)) xml2::xml_add_child(ramp, "item", value = format(breaks[i], scientific = FALSE),
                                                       color = colors[i], label = paste(format(breaks[i], trim = TRUE), units %||% ""), alpha = "255")
   } else {
-    renderer <- xml2::xml_add_child(root, "renderer-v2", type = if (layer_type == "contour_support") "categorizedSymbol" else "singleSymbol",
-                                    attr = field %||% "support_class")
+    classes <- if (layer_type == "contour_support") {
+      c("supported", "approximate", "unsupported")
+    } else "default"
+    categorized <- length(classes) > 1L
+    renderer <- if (categorized) {
+      xml2::xml_add_child(root, "renderer-v2", type = "categorizedSymbol",
+                          attr = field %||% "support_class", enableorderby = "0",
+                          forceraster = "0", symbollevels = "0")
+    } else {
+      xml2::xml_add_child(root, "renderer-v2", type = "singleSymbol",
+                          enableorderby = "0", forceraster = "0", symbollevels = "0")
+    }
+    if (categorized) {
+      categories <- xml2::xml_add_child(renderer, "categories")
+      for (i in seq_along(classes)) {
+        xml2::xml_add_child(categories, "category", value = classes[i], type = "string",
+                            symbol = as.character(i - 1L), label = classes[i], render = "true")
+      }
+    }
     symbols <- xml2::xml_add_child(renderer, "symbols")
-    classes <- if (layer_type == "contour_support") c("supported", "approximate", "unsupported") else "default"
     for (i in seq_along(classes)) {
-      symbol <- xml2::xml_add_child(symbols, "symbol", name = as.character(i - 1L), type = if (layer_type == "wells") "marker" else "line")
-      layer <- xml2::xml_add_child(symbol, "layer", class = if (layer_type == "wells") "SimpleMarker" else "SimpleLine", enabled = "1")
-      xml2::xml_add_child(layer, "Option", name = "color", value = colors[min(i, length(colors))])
-      if (layer_type != "wells") xml2::xml_add_child(layer, "Option", name = "line_style", value = c("solid", "dash", "dot")[min(i, 3)])
+      color <- .ps_qgis_color(colors[min(i, length(colors))])
+      marker <- layer_type == "wells"
+      symbol <- xml2::xml_add_child(symbols, "symbol", name = as.character(i - 1L),
+                                    type = if (marker) "marker" else "line",
+                                    alpha = "1", clip_to_extent = "1", force_rhr = "0")
+      if (layer_type == "arrows") {
+        .ps_qgis_layer(symbol, "ArrowLine", c(
+          arrow_width = "0.3", arrow_start_width = "0.3", head_length = "1.8",
+          head_thickness = "1", arrow_type = "0", head_type = "0",
+          is_curved = "0", is_repeated = "0"
+        ), fill = color)
+      } else if (marker) {
+        .ps_qgis_layer(symbol, "SimpleMarker", c(
+          color = color, name = "circle", outline_color = "35,35,35,255",
+          outline_width = "0.2", outline_width_unit = "MM", size = "2.4", size_unit = "MM"
+        ))
+      } else {
+        .ps_qgis_layer(symbol, "SimpleLine", c(
+          line_color = color, line_style = c("solid", "dash", "dot")[i],
+          line_width = "0.4", line_width_unit = "MM", capstyle = "round", joinstyle = "round"
+        ))
+      }
     }
     if (layer_type == "contours") {
       labeling <- xml2::xml_add_child(root, "labeling", type = "simple")
@@ -84,7 +141,7 @@
   root
 }
 
-#' Export open GIS style XML
+#' Write QGIS and SLD style files
 #'
 #' @param x Object whose values inform default raster breaks.
 #' @param file Output QML or SLD file.
@@ -95,8 +152,10 @@
 #' @param palette Colors or color function.
 #' @param breaks Optional explicit continuous breaks.
 #' @param overwrite Permit replacement of an existing file.
-#' @return A `potentiomap_style_export` manifest. Optional properties can render
-#'   differently among GIS versions.
+#' @return A `potentiomap_style_export` manifest. `validated` records that the file
+#'   was read back as well-formed XML; it is not a rendering test. Optional
+#'   properties can render differently among GIS versions. QGIS does not read
+#'   raster colors from SLD, so use QML for QGIS rasters.
 #' @examples
 #' r <- terra::rast(nrows = 2, ncols = 2, xmin = 0, xmax = 2,
 #'                  ymin = 0, ymax = 2, crs = "EPSG:26920", vals = 1:4)
@@ -116,6 +175,12 @@ ps_export_style <- function(x, file, format = c("qml", "sld"),
   if (tolower(tools::file_ext(file)) != format) .ps_abort(sprintf("Output extension must be `.%s`.", format), "potentiomap_export_error")
   continuous <- layer_type %in% c("head_raster", "depth_raster", "support")
   values <- if (continuous) .ps_style_values(x, breaks) else c(0, 0.5, 1)
+  if (is.null(palette)) {
+    palette <- switch(layer_type,
+      head_raster = grDevices::hcl.colors(11, "RdYlBu", rev = TRUE),
+      contours = "#33454f", arrows = "#111111", wells = "#ffffff",
+      contour_support = c("#176b4d", "#c56a00", "#8b969c"), NULL)
+  }
   colors <- .ps_style_palette(palette, length(values))
   doc <- if (format == "qml") .ps_qml_document(layer_type, field, units, values, colors) else .ps_sld_document(layer_type, field, units, values, colors)
   xml2::write_xml(doc, file, options = "format")
@@ -142,7 +207,7 @@ ps_export_style <- function(x, file, format = c("qml", "sld"),
   gsub("([#*_`\\[\\]])", "\\\\\\1", x, perl = TRUE)
 }
 
-#' Render a package-owned technical report
+#' Write an HTML or Word report
 #'
 #' @param x A potentiomap analysis or interpolation result.
 #' @param output_file Selected `.html` or `.docx` output.

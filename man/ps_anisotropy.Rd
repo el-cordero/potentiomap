@@ -45,6 +45,11 @@ continuity direction is periodic over 180 degrees and uses gstat's
 clockwise-from-North convention. Weak evidence is warned and anisotropy is
 never activated in interpolation unless supplied explicitly.
 }
+\details{
+The reported ratio divides the shortest usable directional range by the
+longest. The two directions need not be perpendicular, so treat it as a
+screening value and confirm it with \code{\link[=ps_validate]{ps_validate()}} before mapping.
+}
 \examples{
 data("synthetic_wells")
 pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",

@@ -51,7 +51,7 @@
   x
 }
 
-#' Inspect scientific metadata
+#' See the units and datum attached to points
 #'
 #' Returns the length-unit, vertical-reference, measurement-reference, and
 #' depth-sign information attached by [ps_make_points()] or
@@ -101,6 +101,12 @@ ps_metadata <- function(x) {
   if (is.null(surface_reference)) {
     .metadata_issue("Measurement or surface reference is not supplied.", mode)
   }
+  if (!is.null(output_unit) && is.null(head_unit)) {
+    .ps_abort(
+      "`output_unit` was supplied without `head_unit`; values cannot be converted or labeled safely. Supply both.",
+      "potentiomap_metadata_error"
+    )
+  }
   if (!is.null(head_unit)) head_unit <- .normalize_length_unit(head_unit, "head_unit")
   if (is.null(output_unit)) output_unit <- head_unit
   if (!is.null(output_unit)) output_unit <- .normalize_length_unit(output_unit, "output_unit")
@@ -140,6 +146,21 @@ ps_metadata <- function(x) {
   if (is.null(surface_reference)) .metadata_issue("Depth measurement reference is not supplied.", mode)
   if (is.null(depth_sign)) .metadata_issue("Depth sign convention is not supplied.", mode)
 
+  declared <- c(depth_unit = !is.null(depth_unit), surface_unit = !is.null(surface_unit))
+  if (any(declared) != all(declared) || (!is.null(output_unit) && !all(declared))) {
+    .ps_abort(
+      sprintf("`%s` is missing while other length units are declared; depths and elevations could be combined in different units. Supply both `depth_unit` and `surface_unit`.",
+              paste(names(declared)[!declared], collapse = "` and `")),
+      "potentiomap_metadata_error"
+    )
+  }
+  if (is.null(surface_reference) && !is.null(measuring_point_offset) &&
+      !identical(as.numeric(measuring_point_offset), 0)) {
+    .ps_abort(
+      "`measuring_point_offset` was supplied without `surface_reference`. Set `surface_reference = \"measuring_point\"` to apply it.",
+      "potentiomap_metadata_error"
+    )
+  }
   if (is.null(depth_sign)) depth_sign <- "positive_down"
   depth_sign <- match.arg(depth_sign, c("positive_down", "signed"))
   if (is.null(surface_reference)) surface_reference <- "land_surface"
@@ -150,10 +171,9 @@ ps_metadata <- function(x) {
   .validate_number(measuring_point_offset, "measuring_point_offset",
                    lower = -Inf, inclusive = TRUE, finite = TRUE)
   if (surface_reference == "land_surface" && measuring_point_offset != 0) {
-    .metadata_issue(
-      "A nonzero measuring-point offset conflicts with `surface_reference = \"land_surface\"`.",
-      mode
-    )
+    message <- "A nonzero measuring-point offset conflicts with `surface_reference = \"land_surface\"`; the offset is not applied."
+    if (mode == "strict") .ps_abort(message, "potentiomap_metadata_error")
+    .ps_warn(message, "potentiomap_metadata_warning")
   }
   if (!is.null(depth_unit)) depth_unit <- .normalize_length_unit(depth_unit, "depth_unit")
   if (!is.null(surface_unit)) surface_unit <- .normalize_length_unit(surface_unit, "surface_unit")

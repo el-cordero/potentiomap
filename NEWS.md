@@ -1,3 +1,72 @@
+# potentiomap 0.3.0
+
+This release improves accuracy, speeds up large maps, and adds new plots and guides.
+Some corrections change results. If you used a feature listed under "Results that
+change", re-run that part of your analysis.
+
+## Results that change
+
+- `idw_nmax` now limits the number of wells used for each IDW prediction. In 0.1.0
+  and 0.2.0 it was accepted and ignored, so **every IDW map used all wells** whatever
+  value was given. The default is now `NULL` (all wells), which reproduces earlier
+  default maps. A report that says "at most 15 neighbors" based on an earlier version
+  describes a setting that was not applied.
+- `ps_variogram_compare()` and `ps_anisotropy()` now fit variogram models. In 0.2.0
+  every fit failed and was reported as "failed" or as weak directional evidence.
+- `ps_compare_methods()` and `ps_tune_interpolation()` now rank `correlation` and
+  `r_squared` from largest to smallest and `me` by absolute value. Rankings by these
+  metrics were previously reversed or unreliable, so check any selection based on them.
+- Hydraulic gradients are now dimensionless when the head unit differs from the map
+  unit. Heads in feet on a metre grid gave gradients 3.28 times too large. Declare
+  the unit with `head_unit`.
+- `ps_interpolate(value = )` is no longer ignored when unprepared points already have
+  a `Z` column, such as land-surface elevation.
+- `ps_potentiometric_points()` uses the `surface` you supply even when the well table
+  has a column with the same name.
+- Factor columns are read as their recorded numbers and not as level codes.
+
+## Ambiguous input now stops
+
+- A `measuring_point_offset` without `surface_reference` is an error. It was silently
+  dropped before.
+- Declaring only one of `depth_unit` and `surface_unit`, or an `output_unit` without
+  the input unit, is an error. Units could be mixed before.
+- Land-surface elevations estimated from other points now give a warning.
+
+## Fixed
+
+- `ps_surface_uncertainty()` works on masked surfaces, on results with several
+  methods, and with `exceedance_levels` for splines.
+- `ps_cross_section()` no longer fails when every well is within the offset limit.
+- `ps_surface_profile()` joins connected line parts and refuses disconnected ones. It
+  used only the first part before.
+- `ps_select_event()` lists excluded records when nothing falls in the window.
+- `ps_tune_interpolation(search = "random")` samples candidates (`n_candidates`).
+- `ps_validation_plot()` draws real maps for `residual_map` and `fold_map`, and its
+  `metric` plot respects `methods` and `support_subset`.
+- QML styles load in QGIS with their colors, support classes, and arrowheads.
+- Contour-support legends are no longer cut off.
+- Dropped-record counts include every preparation step.
+- Functions with a `seed` no longer change your random-number stream, and solver
+  messages no longer fill the console during validation.
+
+## New
+
+- `plot()` for interpolation results and prediction support.
+- `ps_quicklook()` draws arrows, skips overlapping labels, and accepts `col`.
+- `ps_flow_arrows(head_unit = )` and `ps_surface_uncertainty(simulation_nmax = )`.
+- Reports include maps and formatted tables.
+
+## Faster
+
+- On a 241,000-cell grid, arrows take about 10 seconds (was nearly 4 minutes) and
+  ensembles under a second (was 20 seconds). Conditional simulation uses a local
+  neighborhood of 40 by default.
+
+## Documentation
+
+- The website and guides were rewritten: 15 guides replace 45 articles, and old links redirect.
+
 # potentiomap 0.2.0
 
 ## Observation preparation and quality checks

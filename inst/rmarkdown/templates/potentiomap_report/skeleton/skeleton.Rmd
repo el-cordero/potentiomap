@@ -1,6 +1,10 @@
 ---
-title: "Potentiomap technical report"
-output: html_document
+pagetitle: "potentiomap report"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
 params:
   object: null
   report_title: "Potentiomap technical report"
@@ -10,93 +14,148 @@ params:
 ---
 
 ```{r setup, include=FALSE}
-knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE,
+                      fig.width = 8, fig.height = 6, dpi = 120)
 x <- params$object
 has_rows <- function(z) is.data.frame(z) && nrow(z) > 0L
 show_section <- function(name) identical(params$sections, "auto") ||
   name %in% params$sections
+
+show_table <- function(z, limit = 40L) {
+  if (!has_rows(z)) return(invisible(NULL))
+  z <- z[, vapply(z, function(col) !is.list(col) && is.null(dim(col)), logical(1)), drop = FALSE]
+  long <- vapply(z, function(col) is.character(col) && any(nchar(col) > 200, na.rm = TRUE), logical(1))
+  z <- z[, !long, drop = FALSE]
+  num <- vapply(z, is.numeric, logical(1))
+  z[num] <- lapply(z[num], signif, digits = 5)
+  names(z) <- gsub("_", " ", names(z))
+  print(knitr::kable(utils::head(z, limit), row.names = FALSE))
+  if (nrow(z) > limit) cat("\n\nShowing", limit, "of", nrow(z), "rows.\n")
+  cat("\n\n")
+}
+
+flat <- function(value) {
+  if (is.null(value) || !length(value)) return("not recorded")
+  if (inherits(value, "formula")) return(paste(deparse(value), collapse = " "))
+  if (is.atomic(value) && length(value) <= 8L) {
+    value <- if (is.numeric(value)) format(signif(value, 6), trim = TRUE) else as.character(value)
+    label <- names(value)
+    return(paste(if (is.null(label)) value else paste(label, value), collapse = ", "))
+  }
+  NA_character_
+}
+
+show_fields <- function(z) {
+  if (!is.list(z) || !length(z) || is.null(names(z))) return(invisible(NULL))
+  value <- vapply(z, flat, character(1))
+  keep <- !is.na(value) & nzchar(value)
+  if (!any(keep)) return(invisible(NULL))
+  value <- gsub("|", "/", value, fixed = TRUE)
+  print(knitr::kable(data.frame(Field = gsub("_", " ", names(z)[keep]), Value = value[keep]),
+                     row.names = FALSE))
+  cat("\n\n")
+}
 ```
 
 # `r params$report_title`
 
-This report summarizes the supplied `potentiomap` result and its recorded
-settings. It is not professionally certified, regulator-approved, or an
-independent hydrogeologic verification. Interpolated surfaces remain
-model-dependent representations; validation and uncertainty statements apply
-only to their documented designs and assumptions.
+`r format(Sys.Date(), '%d %B %Y')`
+
+Interpolated surfaces are models of the supplied observations. This report
+records what was run and what the software reported. It is not a professional
+certification or an independent hydrogeologic review.
 
 ```{r summary, results='asis'}
 if (show_section("summary")) {
   cat("## Analysis summary\n\n")
-  if (!is.null(x$summary)) print(x$summary) else print(x)
-  cat("\n")
+  if (inherits(x, "potentiomap_result")) {
+    s <- summary(x)
+    show_table(data.frame(method = s$methods, s$surface_ranges, status = unname(s$statuses)))
+    cat("Observations used:", x$observation_count, "\n\n")
+  } else if (has_rows(x$summary)) show_table(x$summary) else show_fields(x$summary)
+}
+```
+
+```{r map}
+if (show_section("summary") && inherits(x, "potentiomap_result")) {
+  for (m in names(x$surfaces)) plot(x, method = m)
 }
 ```
 
 ```{r metadata, results='asis'}
 if (show_section("metadata")) {
-  cat("## Metadata and units\n\n")
-  if (!is.null(x$metadata)) print(x$metadata)
-  if (inherits(x, "potentiomap_result") && !is.null(x$input_summary$metadata)) print(x$input_summary$metadata)
-  cat("\n")
+  cat("## Units and references\n\n")
+  meta <- if (inherits(x, "potentiomap_result")) x$input_summary$metadata else x$metadata
+  if (length(meta)) show_fields(meta) else cat("No units or vertical reference were recorded.\n\n")
 }
 ```
 
 ```{r settings, results='asis'}
 if (show_section("settings")) {
   cat("## Settings and diagnostics\n\n")
-  if (!is.null(x$settings)) print(x$settings)
-  if (!is.null(x$diagnostics)) print(x$diagnostics)
-  if (!is.null(x$support_summary)) print(x$support_summary)
-  cat("\n")
+  show_fields(x$settings)
+  if (inherits(x, "potentiomap_result")) {
+    for (m in names(x$diagnostics)) { cat("### ", m, "\n\n", sep = ""); show_fields(x$diagnostics[[m]]) }
+    if (!is.null(x$support)) { cat("### Prediction support\n\n"); show_table(x$support$summary) }
+  }
+  show_table(x$support_summary)
 }
 ```
 
 ```{r validation-section, results='asis'}
-if (show_section("validation") && !is.null(x$metrics)) {
+if (show_section("validation") && has_rows(x$metrics)) {
   cat("## Validation\n\n")
-  print(x$metrics)
-  cat("\nValidation performance is conditional on the recorded prediction task and is not automatically area-wide map accuracy.\n")
+  m <- x$metrics
+  if ("scope" %in% names(m)) m <- m[m$scope == "pooled", , drop = FALSE]
+  show_table(m[, setdiff(names(m), c("scope", "fold_id")), drop = FALSE])
+  cat("These errors describe the validation design that was run, not accuracy across the whole map.\n\n")
 }
 ```
 
 ```{r uncertainty-section, results='asis'}
-if (show_section("uncertainty") &&
-    (inherits(x, "potentiomap_uncertainty") || !is.null(x$method_manifest))) {
-  cat("## Uncertainty or sensitivity\n\n")
-  if (!is.null(x$method_manifest)) print(x$method_manifest)
-  cat("\nPointwise uncertainty products are not simultaneous confidence regions unless explicitly established otherwise.\n")
+if (show_section("uncertainty") && inherits(x, "potentiomap_uncertainty")) {
+  cat("## Uncertainty\n\n")
+  show_table(x$method_manifest)
+}
+```
+
+```{r uncertainty-map}
+if (show_section("uncertainty") && inherits(x, "potentiomap_uncertainty")) {
+  terra::plot(x$standard_deviation, main = "Standard deviation of modeled head",
+              col = grDevices::hcl.colors(64, "YlOrBr", rev = TRUE))
 }
 ```
 
 ```{r network-change-section, results='asis'}
 if (show_section("change_network") &&
-    (!is.null(x$run_manifest) || inherits(x, "potentiomap_head_change"))) {
-  cat("## Change or monitoring-network analysis\n\n")
-  if (!is.null(x$run_manifest)) print(x$run_manifest)
-  if (!is.null(x$paired_measured_change)) print(x$paired_measured_change)
-  cat("\nModeled surface change is not a storage, depletion, recharge, or volumetric-change estimate. Network results are conditional and do not automatically identify erroneous wells or globally optimal sites.\n")
+    (has_rows(x$run_manifest) || has_rows(x$paired_measured_change) || has_rows(x$influence))) {
+  cat("## Change or network analysis\n\n")
+  show_table(x$influence); show_table(x$run_manifest); show_table(x$paired_measured_change)
+  cat("Modeled head change is not a storage estimate, and network results do not identify faulty wells by themselves.\n\n")
 }
 ```
 
 ```{r conditions, results='asis'}
-if (show_section("conditions") && isTRUE(params$include_conditions) &&
-    has_rows(x$conditions)) {
-  cat("## Captured conditions\n\n")
-  print(x$conditions)
+if (show_section("conditions") && isTRUE(params$include_conditions) && has_rows(x$conditions)) {
+  cat("## Warnings and messages\n\n")
+  keep <- intersect(c("method", "type", "text"), names(x$conditions))
+  counted <- stats::aggregate(list(count = rep(1L, nrow(x$conditions))),
+                              lapply(x$conditions[keep], function(z) ifelse(is.na(z), "", z)), sum)
+  show_table(counted)
 }
 ```
 
 ```{r limitations, results='asis'}
 if (show_section("limitations")) {
-  cat("## Scientific limitations\n\n")
-  cat("The result does not by itself establish aquifer boundaries, groundwater-flow boundary conditions, causality, hydrostratigraphy, flux, recharge, storage change, or regulatory suitability. Review units, vertical datum, temporal comparability, screen intervals, support, model assumptions, and the intended decision context before use.\n\n")
+  cat("## Limits of this result\n\n")
+  cat("Before relying on this map, review units and vertical datum, measurement timing, screened intervals, and support away from wells. The result does not establish aquifer boundaries, groundwater velocity, flux, recharge, or storage change.\n\n")
 }
 ```
 
 ```{r session, results='asis'}
 if (show_section("session") && isTRUE(params$include_session)) {
-  cat("## Session information\n\n")
+  cat("## Session information\n\n```\n")
   print(utils::sessionInfo())
+  cat("```\n")
 }
 ```

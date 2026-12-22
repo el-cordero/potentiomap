@@ -37,5 +37,14 @@ shapefile. The line_type field is a portable style suggestion; the support
 class and reasons remain explicit attributes.
 }
 \examples{
-# See ps_contour_support() for classification. GeoPackage is recommended.
+data("synthetic_wells")
+pts <- ps_make_points(synthetic_wells, "x", "y", "gw_elevation",
+                      "well_id", "EPSG:26916")
+surface <- ps_interpolate(pts, methods = "IDW", grid_res = 150)$IDW
+classified <- ps_contour_support(
+  ps_contours(surface), points = pts, surface = surface,
+  supported_distance = 400, approximate_distance = 900
+)
+files <- ps_export_contour_support(classified, tempdir(), "example")
+basename(files$path)
 }

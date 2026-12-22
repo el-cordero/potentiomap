@@ -2,7 +2,7 @@
 % Please edit documentation in R/interpolate.R
 \name{ps_interpolate}
 \alias{ps_interpolate}
-\title{Interpolate potentiometric surfaces}
+\title{Interpolate a potentiometric surface}
 \usage{
 ps_interpolate(
   points,
@@ -13,7 +13,7 @@ ps_interpolate(
   mask = NULL,
   padding = NULL,
   idw_power = 2,
-  idw_nmax = 15,
+  idw_nmax = NULL,
   tps_lambda = NULL,
   kr_auto_cutoff = TRUE,
   kr_cutoff = NA_real_,
@@ -42,8 +42,9 @@ ps_interpolate(
 \arguments{
 \item{points}{A point \code{SpatVector}, \code{sf} object, or coordinate table.}
 
-\item{value}{Data column name when \code{points} is not standardized. Defaults to
-\code{"Z"}.}
+\item{value}{Head column name when \code{points} has not been prepared with
+\code{\link[=ps_make_points]{ps_make_points()}}. Points that already carry potentiomap metadata always
+use their standardized \code{Z} field. Defaults to \code{"Z"}.}
 
 \item{methods}{Character vector containing \code{"TPS"}, \code{"IDW"}, \code{"OK"}, \code{"UK"},
 or names in \code{custom_methods}.}
@@ -58,8 +59,12 @@ the computational domain, not an aquifer boundary.}
 
 \item{padding}{Nonnegative padding around the template extent.}
 
-\item{idw_power, idw_nmax}{Positive IDW power and optional positive maximum
-neighbor count.}
+\item{idw_power}{Positive inverse-distance power.}
+
+\item{idw_nmax}{Optional maximum number of nearest observations used for each
+IDW prediction. \code{NULL} (the default) uses every observation. Versions before
+0.3.0 documented a default of 15 but ignored the argument and always used
+every observation, so the default reproduces earlier maps.}
 
 \item{tps_lambda}{Optional nonnegative TPS smoothing parameter. \code{NULL} uses
 the selection performed by \code{fields::Tps()}.}
@@ -111,8 +116,9 @@ fitting an external-drift model.}
 
 \item{variogram_model}{Optional explicit \code{gstat::vgm()} covariance model.}
 
-\item{anisotropy}{Optional anisotropy parameters passed to the fitted
-variogram model.}
+\item{anisotropy}{Optional \code{\link[=ps_anisotropy]{ps_anisotropy()}} result or \code{c(angle, ratio)}, with
+the angle in degrees clockwise from north. The fitted range is used along
+that direction and multiplied by the ratio across it.}
 
 \item{kriging_control}{Named controls for kriging neighborhood or fitting
 behavior.}

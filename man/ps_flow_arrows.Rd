@@ -17,7 +17,8 @@ ps_flow_arrows(
   endpoint_tolerance = 1e-06,
   endpoint_extraction = c("bilinear", "simple"),
   max_shortening = 12L,
-  overwrite = TRUE
+  overwrite = TRUE,
+  head_unit = NULL
 )
 }
 \arguments{
@@ -50,6 +51,12 @@ extraction.}
 \item{max_shortening}{Positive maximum number of length halvings.}
 
 \item{overwrite}{Overwrite gradient files when \code{out_dir} is supplied.}
+
+\item{head_unit}{Optional unit of the surface values (\code{"m"} or \code{"ft"}). When
+omitted, the unit recorded by \code{\link[=ps_make_points]{ps_make_points()}} is used. When the head unit
+and the CRS unit are both known and differ, for example feet of head on a
+metre grid, gradients are converted to a dimensionless ratio. When the head
+unit is unknown it is assumed to match the CRS unit.}
 }
 \value{
 A list containing at least \code{raster}, \code{points}, and \code{arrows}, plus

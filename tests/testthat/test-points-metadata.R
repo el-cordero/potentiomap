@@ -138,14 +138,14 @@ test_that("depth calculations accept raster and separate-point surfaces", {
     id = c("d1", "d2", "d3", "other1", "other2"),
     elevation = c(100, 101, 102, 103, 104)
   )
-  from_points <- ps_potentiometric_points(
+  expect_warning(from_points <- ps_potentiometric_points(
     depths, depth_col = "depth", surface = surface_points,
     surface_col = "elevation", name_col = "id", surface_name_col = "id",
     crs = "EPSG:3857", depth_unit = "m", surface_unit = "m",
     output_unit = "m", vertical_datum = "example datum",
     surface_reference = "land_surface", depth_sign = "positive_down",
     metadata_mode = "strict"
-  )
+  ), class = "potentiomap_surface_estimate_warning")
   expect_equal(terra::values(from_points)$Z[1:3], c(98, 99, 100))
   expect_true(all(is.finite(terra::values(from_points)$Z)))
   expect_error(

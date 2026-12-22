@@ -2,7 +2,7 @@
 % Please edit documentation in R/change-network-sensitivity.R
 \name{ps_surface_sensitivity}
 \alias{ps_surface_sensitivity}
-\title{Evaluate explicit interpolation sensitivity scenarios}
+\title{Compare maps made with different settings}
 \usage{
 ps_surface_sensitivity(
   points,
@@ -43,7 +43,7 @@ ps_surface_sensitivity(
 A \code{potentiomap_sensitivity} object. No preferred scenario is selected.
 }
 \description{
-Evaluate explicit interpolation sensitivity scenarios
+Compare maps made with different settings
 }
 \examples{
 data("synthetic_wells")

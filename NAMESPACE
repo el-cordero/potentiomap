@@ -26,6 +26,8 @@ S3method(as.data.frame,potentiomap_variogram_comparison)
 S3method(as.data.frame,potentiomap_well_influence)
 S3method(plot,potentiomap_contour_support)
 S3method(plot,potentiomap_cross_section)
+S3method(plot,potentiomap_result)
+S3method(plot,potentiomap_support)
 S3method(print,potentiomap_analysis)
 S3method(print,potentiomap_arrow_validation)
 S3method(print,potentiomap_contour_result)
@@ -81,7 +83,11 @@ export(ps_variogram)
 export(ps_variogram_compare)
 export(ps_vertical_gradient)
 export(ps_well_influence)
-importFrom(stats,aggregate)
-importFrom(stats,setNames)
-importFrom(utils,head)
-importFrom(utils,tail)
+importFrom(stats,
+  aggregate,
+  setNames
+)
+importFrom(utils,
+  head,
+  tail
+)

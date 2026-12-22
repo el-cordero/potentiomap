@@ -2,7 +2,7 @@
 % Please edit documentation in R/tuning-uncertainty.R
 \name{ps_surface_uncertainty}
 \alias{ps_surface_uncertainty}
-\title{Quantify model-conditional or resampling surface variability}
+\title{Map the uncertainty of a surface}
 \usage{
 ps_surface_uncertainty(
   x = NULL,
@@ -19,7 +19,8 @@ ps_surface_uncertainty(
   output_directory = NULL,
   seed = 1,
   progress = NULL,
-  exceedance_levels = NULL
+  exceedance_levels = NULL,
+  simulation_nmax = 40
 )
 }
 \arguments{
@@ -27,7 +28,9 @@ ps_surface_uncertainty(
 
 \item{points}{Points used for resampling sensitivity when \code{x} is absent.}
 
-\item{method}{Interpolation method for resampling.}
+\item{method}{Which method to use when \code{x} holds several, or the interpolation
+method for resampling. When omitted, the first method in \code{x} that supports
+\code{approach} is used.}
 
 \item{approach}{Uncertainty or sensitivity approach.}
 
@@ -49,13 +52,18 @@ ps_surface_uncertainty(
 \item{progress}{Optional callback.}
 
 \item{exceedance_levels}{Optional head levels for exceedance probability.}
+
+\item{simulation_nmax}{Nearest observations and already simulated cells used
+for each cell in conditional simulation. A neighborhood set through
+\code{kriging_control$nmax} in the original fit takes precedence. \code{Inf} uses
+everything, which becomes very slow beyond about a thousand cells.}
 }
 \value{
 A \code{potentiomap_uncertainty} object. Resampling products are
 sensitivity summaries, not formal confidence intervals.
 }
 \description{
-Quantify model-conditional or resampling surface variability
+Map the uncertainty of a surface
 }
 \examples{
 data("synthetic_wells")

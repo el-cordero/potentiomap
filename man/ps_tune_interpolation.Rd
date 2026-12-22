@@ -2,7 +2,7 @@
 % Please edit documentation in R/tuning-uncertainty.R
 \name{ps_tune_interpolation}
 \alias{ps_tune_interpolation}
-\title{Tune interpolation parameters under recorded validation partitions}
+\title{Tune the settings of one method}
 \usage{
 ps_tune_interpolation(
   points,
@@ -22,7 +22,8 @@ ps_tune_interpolation(
   seed = 1,
   progress = NULL,
   search = c("grid", "random"),
-  maximum_runs = 1000
+  maximum_runs = 1000,
+  n_candidates = NULL
 )
 }
 \arguments{
@@ -36,7 +37,9 @@ ps_tune_interpolation(
 
 \item{inner_folds, outer_folds, repeats}{Fold and repeat counts.}
 
-\item{metric}{Objective metric minimized during selection.}
+\item{metric}{Objective metric: \code{me} (compared by absolute value), \code{mae},
+\code{rmse}, \code{medae}, \code{maxae}, or \code{correlation} and \code{r_squared}, which are
+maximized.}
 
 \item{minimum_coverage}{Minimum finite-prediction coverage.}
 
@@ -48,9 +51,13 @@ ps_tune_interpolation(
 
 \item{progress}{Optional callback.}
 
-\item{search}{Exhaustive grid or reproducible row sampling.}
+\item{search}{\code{"grid"} evaluates every candidate; \code{"random"} evaluates a
+reproducible random sample of them.}
 
 \item{maximum_runs}{Maximum candidate-by-fold run guard.}
+
+\item{n_candidates}{Number of candidates drawn when \code{search = "random"}.
+Defaults to 10, or all candidates when there are fewer.}
 }
 \value{
 A \code{potentiomap_tuning} object.

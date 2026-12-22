@@ -2,7 +2,7 @@
 % Please edit documentation in R/validation-expansion.R
 \name{ps_validation_plot}
 \alias{ps_validation_plot}
-\title{Plot validation diagnostics with base graphics}
+\title{Plot validation errors}
 \usage{
 ps_validation_plot(
   x,
@@ -23,7 +23,7 @@ ps_validation_plot(
 
 \item{methods, design}{Optional subsets.}
 
-\item{support_subset}{Support subset.}
+\item{support_subset}{Support subset used by the \code{metric} and \code{coverage} plots.}
 
 \item{display_limits}{Optional explicit axis/value limits. Values remain in
 returned plot data and requested clipping is disclosed.}
@@ -36,7 +36,7 @@ returned plot data and requested clipping is disclosed.}
 Plot data invisibly.
 }
 \description{
-Plot validation diagnostics with base graphics
+Plot validation errors
 }
 \examples{
 data("synthetic_wells")

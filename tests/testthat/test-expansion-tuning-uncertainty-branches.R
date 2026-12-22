@@ -8,7 +8,8 @@ test_that("random-row and nested tuning retain outer performance and progress", 
   nested <- ps_tune_interpolation(
     p, "IDW",
     list(idw_power = c(1.5, 2), idw_nmax = c(8, 12)),
-    search = "random", inner_design = "kfold", inner_folds = 2,
+    search = "random", n_candidates = 2,
+    inner_design = "kfold", inner_folds = 2,
     outer_design = "kfold", outer_folds = 2,
     repeats = 1, refit = FALSE, progress = progress, seed = 23
   )
@@ -31,7 +32,7 @@ test_that("tuning validates candidate schemas and method-specific controls", {
   expect_error(ps_tune_interpolation(p, "IDW", data.frame()),
                class = "potentiomap_tuning_error")
   expect_error(ps_tune_interpolation(
-    p, "IDW", list(idw_power = 1:2, idw_nmax = 1:3), search = "random"
+    p, "IDW", list(idw_power = 1:2), metric = "not_a_metric"
   ), class = "potentiomap_tuning_error")
   bad_integer <- ps_tune_interpolation(
     p, "IDW", data.frame(idw_nmax = 2.5),

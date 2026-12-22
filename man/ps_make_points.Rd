@@ -2,7 +2,7 @@
 % Please edit documentation in R/points.R
 \name{ps_make_points}
 \alias{ps_make_points}
-\title{Make groundwater observation points}
+\title{Turn a table of heads into map points}
 \usage{
 ps_make_points(
   data,

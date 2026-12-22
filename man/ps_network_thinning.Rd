@@ -2,7 +2,7 @@
 % Please edit documentation in R/change-network-sensitivity.R
 \name{ps_network_thinning}
 \alias{ps_network_thinning}
-\title{Evaluate reproducible monitoring-network thinning scenarios}
+\title{Test the map with fewer wells}
 \usage{
 ps_network_thinning(
   points,
@@ -41,7 +41,7 @@ ps_network_thinning(
 A \code{potentiomap_network_thinning} object.
 }
 \description{
-Evaluate reproducible monitoring-network thinning scenarios
+Test the map with fewer wells
 }
 \examples{
 data("synthetic_wells")

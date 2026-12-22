@@ -1,0 +1,74 @@
+---
+title: "Depth maps and cross-sections"
+description: "Map depth to water and draw a section with land surface, head, and well screens."
+output: rmarkdown::html_vignette
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 6,
+  dpi = 120, fig.align = "center", out.width = "100%",
+  dev.args = list(bg = "white")
+)
+options(width = 88, digits = 4)
+library(potentiomap)
+```
+
+```{r, warning=FALSE}
+wells <- ps_make_points(
+  synthetic_wells,
+  x = "x", y = "y", value = "gw_elevation", name_col = "well_id",
+  crs = "EPSG:26916", head_unit = "m"
+)
+
+land <- terra::rast(synthetic_dem)
+head_surface <- ps_interpolate(wells, methods = "TPS", template = land)$TPS
+```
+
+Using the land-surface raster as the `template` puts both layers on the same grid.
+
+## Depth to water
+
+```{r depth-map, fig.alt="Map of depth to water across the example area, in metres."}
+depth <- ps_depth_to_water_surface(head_surface, land, surface_type = "water_table")
+terra::plot(depth$depth, main = "Depth to water (m)",
+            col = hcl.colors(64, "Earth", rev = TRUE))
+depth$summary[, c("minimum_depth", "maximum_depth", "negative_cells")]
+```
+
+Negative depth means modeled head is above land. That can be a spring or an artesian
+area, or a sign of mixed datums, so cells are kept and counted for you to check.
+
+For a confined aquifer, use `surface_type = "potentiometric"`. The map then shows
+depth to the potentiometric surface, which is not where you would first meet water.
+
+## A cross-section
+
+Draw a line, and list any wells to project onto it. Screen elevations need an explicit
+note that they are elevations and not depths.
+
+```{r section, fig.height=4.5, fig.alt="Cross-section with land surface, potentiometric surface, and vertical bars for well screens along the line."}
+line <- terra::vect(synthetic_transect, geom = "wkt", crs = "EPSG:26916")
+nests <- terra::vect(synthetic_nested_wells, geom = c("x", "y"), crs = "EPSG:26916")
+attr(nests, "screen_vertical_reference") <- "absolute_elevation"
+
+section <- ps_cross_section(
+  line, head_surface, land_surface = land, wells = nests,
+  screen_top = "screen_top", screen_bottom = "screen_bottom", well_id = "nest_id",
+  maximum_well_offset = 400, step = 50
+)
+plot(section, main = "Section T-01", col = "#1f5f8b", lwd = 2)
+legend("right", c("Head", "Land surface", "Screen"), lty = c(1, 2, 1),
+       lwd = c(2, 1, 2), col = c("#1f5f8b", "black", "black"), bty = "n")
+```
+
+Wells farther than 400 m from the line are left out, and the offset of each one shown
+is recorded in `section$wells`. A well 300 m off the line may not represent the ground
+beneath it. The section shows only what you supply and does not invent geology.
+
+To read values along a line without drawing, use `ps_surface_profile()`:
+
+```{r}
+profile <- ps_surface_profile(line, list(head = head_surface, land = land), step = 500)
+profile$profile[, c("chainage", "head", "land")]
+```

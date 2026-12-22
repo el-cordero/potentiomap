@@ -2,7 +2,7 @@
 % Please edit documentation in R/change-network-sensitivity.R
 \name{ps_well_influence}
 \alias{ps_well_influence}
-\title{Calculate conditional leave-one-well influence}
+\title{Measure how much each well shapes the map}
 \usage{
 ps_well_influence(
   points,
@@ -36,7 +36,7 @@ A \code{potentiomap_well_influence} object. Influence is conditional on
 this network and method and is not evidence that a well is erroneous.
 }
 \description{
-Calculate conditional leave-one-well influence
+Measure how much each well shapes the map
 }
 \examples{
 data("synthetic_wells")

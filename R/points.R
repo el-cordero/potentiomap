@@ -1,4 +1,4 @@
-#' Make groundwater observation points
+#' Turn a table of heads into map points
 #'
 #' Converts a coordinate table, `sf` point object, or `terra` point vector to a
 #' `SpatVector` with standard `Z` and `Name` fields. Optional unit and vertical
@@ -79,9 +79,9 @@ ps_make_points <- function(data, x = "x", y = "y", value, name_col = NULL,
                 "potentiomap_crs_error")
     }
     df <- data
-    x_num <- suppressWarnings(as.numeric(df[[x]]))
-    y_num <- suppressWarnings(as.numeric(df[[y]]))
-    z_num <- suppressWarnings(as.numeric(df[[value]]))
+    x_num <- .as_number(df[[x]])
+    y_num <- .as_number(df[[y]])
+    z_num <- .as_number(df[[value]])
     reason <- rep(NA_character_, nrow(df))
     reason[!is.finite(x_num) | !is.finite(y_num)] <- "nonfinite_coordinate"
     reason[is.na(reason) & !is.finite(z_num)] <- "nonfinite_head"
@@ -110,7 +110,7 @@ ps_make_points <- function(data, x = "x", y = "y", value, name_col = NULL,
     .ps_abort(sprintf("Column `%s` was not found.", value),
               "potentiomap_input_error")
   }
-  vals$Z <- suppressWarnings(as.numeric(vals[[value]]))
+  vals$Z <- .as_number(vals[[value]])
   if (is.null(name_col)) {
     vals$Name <- paste0("P", seq_len(nrow(vals)))
   } else {
@@ -156,7 +156,7 @@ ps_make_points <- function(data, x = "x", y = "y", value, name_col = NULL,
   pts
 }
 
-#' Build potentiometric points from depth-to-water measurements
+#' Turn depth to water into map points
 #'
 #' Calculates groundwater elevation from land-surface elevation and a documented
 #' depth convention. Surface elevation can come from a DEM, a column in the
@@ -176,8 +176,8 @@ ps_make_points <- function(data, x = "x", y = "y", value, name_col = NULL,
 #' @param depth_col Depth-to-water column name.
 #' @param surface A DEM `SpatRaster`, separate surface-elevation observations,
 #'   or `NULL` when `surface_col` is used.
-#' @param surface_col Surface-elevation column in `data`, or in `surface` when
-#'   `surface` is a point/table object.
+#' @param surface_col Surface-elevation column in `surface` when `surface` is a
+#'   point/table object, otherwise in `data`.
 #' @param name_col Optional name column in `data`.
 #' @param surface_name_col Optional name column in separate surface observations.
 #' @param crs CRS for tabular depth data.
@@ -233,11 +233,17 @@ ps_potentiometric_points <- function(data, x = "x", y = "y", depth_col,
     name_col = name_col, crs = crs, metadata_mode = "legacy",
     invalid_action = invalid_action
   )
+  input_drops <- attr(depth_pts, "dropped_records", exact = TRUE)
+  names(input_drops$reason_counts) <- sub(
+    "nonfinite_head", "nonfinite_depth", names(input_drops$reason_counts),
+    fixed = TRUE
+  )
   vals <- terra::values(depth_pts)
   vals$depth_to_water <- vals$Z
 
-  if (!is.null(surface_col) && surface_col %in% names(vals)) {
-    vals$surface_elevation <- suppressWarnings(as.numeric(vals[[surface_col]]))
+  # An explicit `surface` wins over a same-named column in `data`.
+  if (is.null(surface) && !is.null(surface_col) && surface_col %in% names(vals)) {
+    vals$surface_elevation <- .as_number(vals[[surface_col]])
   } else if (inherits(surface, "SpatRaster") || inherits(surface, "PackedSpatRaster")) {
     if (inherits(surface, "PackedSpatRaster")) surface <- terra::rast(surface)
     surface <- .as_surface(surface)
@@ -269,6 +275,14 @@ ps_potentiometric_points <- function(data, x = "x", y = "y", depth_col,
     }
     need_interp <- !is.finite(matched)
     if (any(need_interp)) {
+      .ps_warn(
+        sprintf(paste0(
+          "Land-surface elevation for %d of %d well(s) was not matched by name ",
+          "and was estimated by IDW from the separate surface points. That ",
+          "estimate carries directly into groundwater elevation."
+        ), sum(need_interp), length(need_interp)),
+        "potentiomap_surface_estimate_warning"
+      )
       matched[need_interp] <- .predict_idw_to_points(
         surf_pts, depth_pts[need_interp], idw_power
       )
@@ -330,22 +344,28 @@ ps_potentiometric_points <- function(data, x = "x", y = "y", depth_col,
   }
   depth_pts <- .attach_metadata(depth_pts, meta)
   attr(depth_pts, "dropped_records") <- list(
-    original_count = length(keep), retained_count = sum(keep),
-    dropped_count = dropped_surface,
-    reason_counts = if (dropped_surface) list(nonfinite_calculated_head = dropped_surface) else list()
+    original_count = input_drops$original_count, retained_count = sum(keep),
+    dropped_count = input_drops$dropped_count + dropped_surface,
+    reason_counts = c(
+      input_drops$reason_counts,
+      if (dropped_surface) list(nonfinite_calculated_head = dropped_surface)
+    )
   )
   depth_pts
+}
+
+# as.numeric() on a factor returns level codes, not the recorded numbers.
+.as_number <- function(x) {
+  if (is.factor(x)) x <- as.character(x)
+  suppressWarnings(as.numeric(x))
 }
 
 .predict_idw_to_points <- function(source_pts, target_pts, idw_power = 2) {
   if (!nrow(target_pts)) return(numeric())
   src <- sf::st_as_sf(source_pts)
   trg <- sf::st_as_sf(target_pts)
-  model <- gstat::gstat(
-    id = "Z", formula = Z ~ 1, data = src,
-    set = list(idp = idw_power)
-  )
-  pred <- stats::predict(model, trg)
+  model <- .idw_model(src, idw_power)
+  pred <- stats::predict(model, trg, debug.level = 0)
   pred_col <- if ("Z.pred" %in% names(pred)) "Z.pred" else {
     grep("\\.pred$", names(pred), value = TRUE)[1]
   }

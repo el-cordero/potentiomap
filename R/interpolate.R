@@ -1,4 +1,4 @@
-#' Interpolate potentiometric surfaces
+#' Interpolate a potentiometric surface
 #'
 #' Creates one raster for each requested method. Thin-plate splines (`"TPS"`)
 #' remain the software default for backward compatibility, but method selection
@@ -13,8 +13,9 @@
 #' messages are available in the opt-in structured result.
 #'
 #' @param points A point `SpatVector`, `sf` object, or coordinate table.
-#' @param value Data column name when `points` is not standardized. Defaults to
-#'   `"Z"`.
+#' @param value Head column name when `points` has not been prepared with
+#'   [ps_make_points()]. Points that already carry potentiomap metadata always
+#'   use their standardized `Z` field. Defaults to `"Z"`.
 #' @param methods Character vector containing `"TPS"`, `"IDW"`, `"OK"`, `"UK"`,
 #'   or names in `custom_methods`.
 #' @param grid_res Positive output cell size in projected map units.
@@ -23,8 +24,11 @@
 #' @param mask Optional polygon mask. A convex hull or supplied mask describes
 #'   the computational domain, not an aquifer boundary.
 #' @param padding Nonnegative padding around the template extent.
-#' @param idw_power,idw_nmax Positive IDW power and optional positive maximum
-#'   neighbor count.
+#' @param idw_power Positive inverse-distance power.
+#' @param idw_nmax Optional maximum number of nearest observations used for each
+#'   IDW prediction. `NULL` (the default) uses every observation. Versions before
+#'   0.3.0 documented a default of 15 but ignored the argument and always used
+#'   every observation, so the default reproduces earlier maps.
 #' @param tps_lambda Optional nonnegative TPS smoothing parameter. `NULL` uses
 #'   the selection performed by `fields::Tps()`.
 #' @param kr_auto_cutoff Use an automatically derived variogram cutoff and lag
@@ -58,8 +62,9 @@
 #' @param standardize_covariates Standardize finite covariate values before
 #'   fitting an external-drift model.
 #' @param variogram_model Optional explicit `gstat::vgm()` covariance model.
-#' @param anisotropy Optional anisotropy parameters passed to the fitted
-#'   variogram model.
+#' @param anisotropy Optional [ps_anisotropy()] result or `c(angle, ratio)`, with
+#'   the angle in degrees clockwise from north. The fitted range is used along
+#'   that direction and multiplied by the ratio across it.
 #' @param kriging_control Named controls for kriging neighborhood or fitting
 #'   behavior.
 #'
@@ -79,7 +84,7 @@
 #' ps_diagnostics(result, "TPS")
 ps_interpolate <- function(points, value = "Z", methods = "TPS",
                            grid_res = NULL, template = NULL, mask = NULL,
-                           padding = NULL, idw_power = 2, idw_nmax = 15,
+                           padding = NULL, idw_power = 2, idw_nmax = NULL,
                            tps_lambda = NULL, kr_auto_cutoff = TRUE,
                            kr_cutoff = NA_real_, kr_width = NA_real_,
                            custom_methods = NULL,
@@ -111,7 +116,7 @@ ps_interpolate <- function(points, value = "Z", methods = "TPS",
     grid_res, template, padding, idw_power, idw_nmax, tps_lambda,
     kr_auto_cutoff, kr_cutoff, kr_width, support_max_distance
   )
-  pts <- if (inherits(points, "SpatVector") && "Z" %in% names(terra::values(points))) {
+  pts <- if (.uses_standard_z(points, value)) {
     .as_points(points)
   } else {
     ps_make_points(points, x = x, y = y, value = value,
@@ -185,7 +190,14 @@ ps_interpolate <- function(points, value = "Z", methods = "TPS",
     )
     surface <- fit$surface
     names(surface) <- method
-    if (!is.null(mask)) surface <- .apply_mask(surface, mask)
+    if (!is.null(mask)) {
+      surface <- .apply_mask(surface, mask)
+      if (!is.null(fit$fitted$prediction_variance)) {
+        fit$fitted$prediction_variance <- .apply_mask(
+          fit$fitted$prediction_variance, mask
+        )
+      }
+    }
     surface <- .ps_set_metadata(surface, metadata %||% list())
     surfaces[[method]] <- surface
     fit$diagnostics$requested_method <- method
@@ -457,16 +469,28 @@ ps_interpolate <- function(points, value = "Z", methods = "TPS",
   out
 }
 
+# gstat reads the neighborhood size from the model object. Passing `nmax` to
+# predict() is silently ignored, so it must be set here.
+.idw_model <- function(data, power, nmax = NULL, locations = NULL) {
+  args <- list(id = "Z", formula = Z ~ 1, data = data,
+               nmax = if (is.null(nmax)) Inf else nmax,
+               set = list(idp = power))
+  if (!is.null(locations)) args$locations <- locations
+  do.call(gstat::gstat, args)
+}
+
+# `Z` is authoritative for prepared points; otherwise an explicit `value` wins.
+.uses_standard_z <- function(points, value = "Z") {
+  if (!inherits(points, "SpatVector")) return(FALSE)
+  if (!"Z" %in% names(points)) return(FALSE)
+  identical(value, "Z") || !is.null(ps_metadata(points))
+}
+
 .interp_idw <- function(points, template, grid, idw_power, idw_nmax) {
   pts_sf <- sf::st_as_sf(points)
   grid_sf <- sf::st_as_sf(grid, coords = c("X", "Y"), crs = terra::crs(points))
-  model <- gstat::gstat(id = "Z", formula = Z ~ 1, data = pts_sf,
-                        set = list(idp = idw_power))
-  captured <- .capture_method(if (is.null(idw_nmax)) {
-    stats::predict(model, grid_sf)
-  } else {
-    stats::predict(model, grid_sf, nmax = idw_nmax)
-  })
+  model <- .idw_model(pts_sf, idw_power, idw_nmax)
+  captured <- .capture_method(stats::predict(model, grid_sf))
   pred <- captured$value
   pred_col <- intersect(c("Z.pred", "var1.pred"), names(pred))[1]
   if (is.na(pred_col)) pred_col <- grep("\\.pred$", names(pred), value = TRUE)[1]

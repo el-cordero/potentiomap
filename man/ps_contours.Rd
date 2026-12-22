@@ -2,7 +2,7 @@
 % Please edit documentation in R/outputs.R
 \name{ps_contours}
 \alias{ps_contours}
-\title{Create contours and a contour-level inventory}
+\title{Draw contours at an interval or chosen levels}
 \usage{
 ps_contours(
   surface,

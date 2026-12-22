@@ -2,7 +2,7 @@
 % Please edit documentation in R/validation-expansion.R
 \name{ps_validate}
 \alias{ps_validate}
-\title{Validate potentiometric-surface interpolation}
+\title{Test interpolation methods on held-out wells}
 \usage{
 ps_validate(
   points,
