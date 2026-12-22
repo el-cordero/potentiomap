@@ -1,0 +1,72 @@
+---
+title: "Custom methods and regions"
+description: "Plug in your own interpolator, or map areas split by a fault or divide separately."
+output: rmarkdown::html_vignette
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 6,
+  dpi = 120, fig.align = "center", out.width = "100%",
+  dev.args = list(bg = "white")
+)
+options(width = 88, digits = 4)
+library(potentiomap)
+```
+
+```{r}
+wells <- ps_make_points(
+  synthetic_wells,
+  x = "x", y = "y", value = "gw_elevation", name_col = "well_id",
+  crs = "EPSG:26916", head_unit = "m"
+)
+```
+
+## Use your own interpolator
+
+Write a function that takes the wells, a template raster, and a table of cell centers.
+Return one number per cell, or a matching raster. This one fits a flat sloping plane:
+
+```{r plane, fig.alt="Potentiometric surface from a custom planar method, with straight parallel contours."}
+plane <- function(points, template, grid) {
+  d <- data.frame(terra::crds(points), Z = points$Z)
+  names(d) <- c("X", "Y", "Z")
+  predict(lm(Z ~ X + Y, data = d), newdata = grid)
+}
+
+custom <- ps_interpolate(
+  wells, methods = "plane", custom_methods = list(plane = plane),
+  grid_res = 100, mask = ps_sample_aoi()
+)
+ps_quicklook(custom$plane, contours = ps_contours(custom$plane), points = wells,
+             label_points = FALSE, title = "Best-fit plane")
+```
+
+A plane is also a handy sanity check. If it predicts nearly as well as your main
+method, the wells support a regional slope and little more.
+
+The result works with contours, arrows, export, and method comparison. `ps_validate()`
+covers only the built-in methods.
+
+## Map regions separately
+
+If a fault or divide separates two parts of a site, wells on one side should not
+influence the other. Supply the regions as polygons.
+
+```{r regions, warning=FALSE, fig.alt="Two regions mapped independently, divided by a vertical boundary."}
+regions <- terra::vect(synthetic_regions, geom = "wkt", crs = "EPSG:26916")
+split_map <- ps_interpolate_regions(
+  wells, regions, region_id = "region_id", methods = "TPS", grid_res = 75
+)
+split_map$region_method_manifest[, c("region_id", "observation_count", "status")]
+
+terra::plot(split_map$mosaic$TPS, col = hcl.colors(64, "RdYlBu", rev = TRUE),
+            main = "Two regions, mapped independently")
+terra::lines(regions, lwd = 2)
+terra::points(wells, pch = 21, bg = "white")
+```
+
+Any step in head at the boundary comes from fitting each side alone. Whether head really
+jumps there is a hydrogeologic question. Each region needs at least five wells.
+
+Use `ps_split_domain()` first to check that regions don't overlap or leave gaps.

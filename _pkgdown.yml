@@ -2,212 +2,161 @@ url: https://el-cordero.github.io/potentiomap/
 
 template:
   bootstrap: 5
-  bootswatch: flatly
+  light-switch: true
   bslib:
-    primary: "#1F5E6B"
-    link-color: "#176B87"
+    primary: "#1b4f6b"
+    link-color: "#1b5f86"
+    body-color: "#1d2b33"
+    border-radius: "4px"
+    font-family-base: "'Public Sans', system-ui, -apple-system, 'Segoe UI', sans-serif"
+    font-family-monospace: "'IBM Plex Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace"
+    headings-font-weight: 700
   opengraph:
     image:
       src: man/figures/social-preview.png
-      alt: >
-        potentiomap logo beside stylized blue-to-red potentiometric contours
-        and the tagline reproducible groundwater surfaces in R.
+      alt: potentiomap logo beside potentiometric contours
 
 home:
-  title: "potentiomap: reproducible potentiometric surfaces in R"
+  title: "potentiomap: potentiometric maps in R"
   description: >
-    Prepare groundwater observations, interpolate potentiometric surfaces,
-    review diagnostics and prediction support, and create GIS-ready contours
-    and hydraulic-gradient symbols.
-
-repo:
-  branch: main
-  url:
-    home: https://github.com/el-cordero/potentiomap/
-    issue: https://github.com/el-cordero/potentiomap/issues/
+    Turn water levels from wells into potentiometric surfaces, contours, and
+    hydraulic-gradient arrows in R, and see how far to trust the map.
 
 navbar:
-  bg: primary
-  type: dark
   structure:
-    left: [home, getstarted, examples, guides, reference, news]
-    right: [search, cran, github, lightswitch]
+    left: [intro, guides, reference, news]
+    right: [search, github, lightswitch]
   components:
-    home:
-      text: Home
-      href: index.html
-    getstarted:
-      text: Get started
-      href: articles/quick-start.html
-    examples:
-      text: Examples
-      menu:
-        - text: Start here
-        - text: Five-minute quick start
-          href: articles/quick-start.html
-        - text: Complete groundwater-surface workflow
-          href: articles/complete-synthetic-aquifer.html
-        - text: Prepare observations
-        - text: Preparing groundwater observations
-          href: articles/preparing-observations.html
-        - text: Input formats and coordinate systems
-          href: articles/input-formats-crs.html
-        - text: Build surfaces
-        - text: Compare interpolation methods
-          href: articles/interpolation-methods.html
-        - text: Interpolation parameters
-          href: articles/interpolation-parameters.html
-        - text: Custom interpolation functions
-          href: articles/custom-interpolation.html
-        - text: Contours and smoothing
-          href: articles/contours-smoothing.html
-        - text: Compare contour-support thresholds
-          href: articles/contour-support-thresholds.html
-        - text: Create products
-        - text: Hydraulic-gradient arrows
-          href: articles/flow-arrows.html
-        - text: Export GIS-ready products
-          href: articles/exporting-products.html
-        - text: Repeated monitoring events
-          href: articles/repeated-events.html
-        - text: Applied examples
-        - text: Public USGS groundwater example
-          href: articles/real-world-usgs.html
-        - text: Output gallery
-          href: articles/output-gallery.html
-        - text: Browse all articles
-          href: articles/index.html
     guides:
       text: Guides
       menu:
-        - text: 0.2.0 feature guide
-          href: articles/getting-started.html
-        - text: Diagnostics and prediction support
-          href: articles/diagnostics-and-support.html
-        - text: Contour support and arrows
+        - text: Prepare
+        - text: Prepare your data
+          href: articles/prepare-data.html
+        - text: Check records, events, and screens
+          href: articles/check-records.html
+        - text: Map
+        - text: Choose a method
+          href: articles/choose-a-method.html
+        - text: Contours and arrows
           href: articles/contours-and-arrows.html
-        - text: Units, vertical references, and groups
-          href: articles/units-and-groups.html
-        - text: Interpretation and limitations
-          href: articles/interpretation-limitations.html
-        - text: Troubleshooting
+        - text: How far to trust a map
+          href: articles/trust.html
+        - text: Export to GIS and reports
+          href: articles/export.html
+        - text: Go further
+        - text: "Case study: Hot Springs"
+          href: articles/hot-springs.html
+        - text: Kriging in detail
+          href: articles/kriging.html
+        - text: Compare events and depths
+          href: articles/events.html
+        - text: Evaluate a well network
+          href: articles/network.html
+        - text: Depth maps and cross-sections
+          href: articles/sections.html
+        - text: Custom methods and regions
+          href: articles/extend.html
+        - text: Help
+        - text: Read a map responsibly
+          href: articles/interpretation.html
+        - text: Fix common problems
           href: articles/troubleshooting.html
-        - text: Citation
-          href: articles/citation.html
-        - text: Browse all articles
-          href: articles/index.html
-    reference:
-      text: Reference
-      href: reference/index.html
-    news:
-      text: News
-      href: news/index.html
-    cran:
-      text: CRAN
-      href: https://CRAN.R-project.org/package=potentiomap
-      target: _blank
 
 articles:
   - title: Start here
-    contents:
-      - articles/quick-start
-  - title: Prepare observations
-    contents:
-      - articles/preparing-observations
-      - articles/input-formats-crs
-  - title: Build surfaces
-    contents:
-      - articles/interpolation-methods
-      - articles/interpolation-parameters
-      - articles/custom-interpolation
-      - articles/contours-smoothing
-      - articles/contour-support-thresholds
-  - title: Create products
-    contents:
-      - articles/flow-arrows
-      - articles/exporting-products
-      - articles/repeated-events
-  - title: Applied examples
-    contents:
-      - articles/real-world-usgs
-      - articles/output-gallery
-  - title: 0.2.0 guides
-    contents:
-      - getting-started
-      - diagnostics-and-support
-      - contours-and-arrows
-      - units-and-groups
-      - observation-checks
-      - validation-methods
-      - variograms-trends
-      - uncertainty-support
-      - temporal-vertical
-      - monitoring-network
-      - profiles-depth
-      - gis-reports
-  - title: Expanded analysis articles
-    contents:
-      - articles/observation-qa-events-screens
-      - articles/validation-designs
-      - articles/nested-tuning
-      - articles/comparing-methods
-      - articles/ensembles-disagreement
-      - articles/conditional-simulation
-      - articles/contour-uncertainty
-      - articles/monitoring-events
-      - articles/vertical-gradient-sign
-      - articles/well-influence-network-thinning
-      - articles/candidate-locations
-      - articles/surface-sensitivity
-      - articles/directional-variograms
-      - articles/external-drift
-      - articles/regional-interpolation
-      - articles/depth-surfaces
-      - articles/profiles-cross-sections
-      - articles/gis-styles
-      - articles/technical-reports
-      - articles/complete-synthetic-aquifer
-  - title: Scientific guidance
-    contents:
-      - articles/interpretation-limitations
-      - articles/troubleshooting
-      - articles/citation
+    contents: [potentiomap, articles/hot-springs]
+  - title: Prepare
+    contents: [prepare-data, articles/check-records]
+  - title: Map
+    contents: [choose-a-method, contours-and-arrows, articles/trust, articles/export]
+  - title: Go further
+    contents: [articles/kriging, articles/events, articles/network, articles/sections, articles/extend]
+  - title: Help
+    contents: [articles/interpretation, articles/troubleshooting]
 
 reference:
-  - title: Prepare and check groundwater observations
-    contents: [ps_make_points, ps_potentiometric_points, ps_check_observations, ps_metadata, ps_sample_aoi]
-  - title: Select monitoring events and water-bearing units
-    contents: [ps_select_event, ps_screen_groups, ps_interpolate_grouped]
-  - title: Interpolate potentiometric surfaces
-    contents: [ps_interpolate, ps_interpolate_regions, ps_split_domain]
-  - title: Inspect variograms, trends, and anisotropy
-    contents: [ps_variogram, ps_variogram_compare, ps_anisotropy]
-  - title: Validate and tune interpolation methods
-    contents: [ps_validate, ps_compare_methods, ps_validation_plot, ps_tune_interpolation]
-  - title: Inspect support and uncertainty
-    contents: [ps_prediction_support, ps_surface_ensemble, ps_method_disagreement, ps_surface_uncertainty, ps_contour_uncertainty]
-  - title: Compare surfaces and monitoring events
-    contents: [ps_compare_surfaces, ps_head_change, ps_surface_sensitivity]
-  - title: Calculate vertical gradients and depth surfaces
-    contents: [ps_vertical_gradient, ps_depth_to_water_surface]
-  - title: Evaluate monitoring networks
+  - title: The main workflow
+    desc: Most maps need only these, in this order.
+    contents: [ps_make_points, ps_potentiometric_points, ps_interpolate, plot.potentiomap_result, ps_contours, ps_flow_arrows, ps_export_surfaces]
+  - title: Prepare records
+    desc: Check a table of measurements, pick one round, and separate aquifers.
+    contents: [ps_check_observations, ps_select_event, ps_screen_groups, ps_metadata]
+  - title: Choose and tune a method
+    desc: Test methods on your own wells and inspect the variogram behind kriging.
+    contents: [ps_validate, ps_compare_methods, ps_validation_plot, ps_tune_interpolation, ps_variogram, ps_variogram_compare, ps_anisotropy]
+  - title: Judge the map
+    desc: Data coverage, model uncertainty, and disagreement between methods.
+    contents: [ps_prediction_support, plot.potentiomap_support, ps_surface_uncertainty, ps_contour_uncertainty, ps_method_disagreement, ps_surface_ensemble, ps_surface_sensitivity, ps_diagnostics]
+  - title: Draw and refine
+    desc: Map drawing, dashed contours, arrow checks, and smoothing.
+    contents: [ps_quicklook, ps_contour_support, plot.potentiomap_contour_support, ps_validate_arrows, ps_arrow_vertices, ps_smooth_surface]
+  - title: Compare over time and depth
+    contents: [ps_head_change, ps_compare_surfaces, ps_vertical_gradient, ps_depth_to_water_surface, ps_surface_profile, ps_cross_section]
+  - title: Evaluate a well network
     contents: [ps_well_influence, ps_network_thinning, ps_candidate_network]
-  - title: Create contours and hydraulic-gradient arrows
-    contents: [ps_contours, ps_contour_support, plot.potentiomap_contour_support, ps_flow_arrows, ps_validate_arrows, ps_arrow_vertices]
-  - title: Extract profiles and cross-sections
-    contents: [ps_surface_profile, ps_cross_section]
-  - title: Visualize, style, report, and export
-    contents: [ps_quicklook, ps_smooth_surface, ps_export_surfaces, ps_export_contour_support, ps_export_style, ps_report]
+  - title: Many groups or regions
+    contents: [ps_interpolate_grouped, ps_interpolate_regions, ps_split_domain]
+  - title: Export and report
+    contents: [ps_export_contour_support, ps_export_style, ps_report]
   - title: Example data
-    contents: [synthetic_wells, synthetic_dem, synthetic_surface_points, synthetic_events, synthetic_nested_wells, synthetic_regions, synthetic_covariates, synthetic_candidate_sites, synthetic_transect, synthetic_anisotropic_points, synthetic_validation_points]
-  - title: Result classes and accessors
-    contents: [ps_diagnostics, ps_surfaces, potentiomap_result, potentiomap_conditions, potentiomap-package]
+    desc: Made-up data used in the guides.
+    contents: [starts_with("synthetic_"), ps_sample_aoi]
+  - title: Result objects and conditions
+    contents: [potentiomap_result, ps_surfaces, potentiomap_conditions, potentiomap-package]
 
 footer:
   structure:
-    left: developed_by
-    right: [cran, doi, github, built_with]
+    left: [developed_by, cite]
+    right: [cran, built_with]
   components:
-    cran: '<a href="https://CRAN.R-project.org/package=potentiomap">CRAN</a>'
-    doi: '<a href="https://doi.org/10.32614/CRAN.package.potentiomap">DOI</a>'
-    github: '<a href="https://github.com/el-cordero/potentiomap">GitHub</a>'
+    cite: '<br><a href="https://el-cordero.github.io/potentiomap/authors.html#citation">How to cite</a>'
+    cran: '<a href="https://CRAN.R-project.org/package=potentiomap">CRAN</a> &middot; '
+
+redirects:
+  - ["articles/getting-started.html", "articles/potentiomap.html"]
+  - ["articles/quick-start.html", "articles/potentiomap.html"]
+  - ["articles/complete-synthetic-aquifer.html", "articles/potentiomap.html"]
+  - ["articles/output-gallery.html", "articles/potentiomap.html"]
+  - ["articles/preparing-observations.html", "articles/prepare-data.html"]
+  - ["articles/input-formats-crs.html", "articles/prepare-data.html"]
+  - ["articles/units-and-groups.html", "articles/prepare-data.html"]
+  - ["articles/observation-checks.html", "articles/check-records.html"]
+  - ["articles/observation-qa-events-screens.html", "articles/check-records.html"]
+  - ["articles/interpolation-methods.html", "articles/choose-a-method.html"]
+  - ["articles/interpolation-parameters.html", "articles/choose-a-method.html"]
+  - ["articles/validation-methods.html", "articles/choose-a-method.html"]
+  - ["articles/validation-designs.html", "articles/choose-a-method.html"]
+  - ["articles/nested-tuning.html", "articles/choose-a-method.html"]
+  - ["articles/comparing-methods.html", "articles/choose-a-method.html"]
+  - ["articles/variograms-trends.html", "articles/kriging.html"]
+  - ["articles/directional-variograms.html", "articles/kriging.html"]
+  - ["articles/external-drift.html", "articles/kriging.html"]
+  - ["articles/contours-smoothing.html", "articles/contours-and-arrows.html"]
+  - ["articles/contour-support-thresholds.html", "articles/contours-and-arrows.html"]
+  - ["articles/flow-arrows.html", "articles/contours-and-arrows.html"]
+  - ["articles/diagnostics-and-support.html", "articles/trust.html"]
+  - ["articles/uncertainty-support.html", "articles/trust.html"]
+  - ["articles/ensembles-disagreement.html", "articles/trust.html"]
+  - ["articles/conditional-simulation.html", "articles/trust.html"]
+  - ["articles/contour-uncertainty.html", "articles/trust.html"]
+  - ["articles/surface-sensitivity.html", "articles/trust.html"]
+  - ["articles/repeated-events.html", "articles/events.html"]
+  - ["articles/temporal-vertical.html", "articles/events.html"]
+  - ["articles/monitoring-events.html", "articles/events.html"]
+  - ["articles/vertical-gradient-sign.html", "articles/events.html"]
+  - ["articles/monitoring-network.html", "articles/network.html"]
+  - ["articles/well-influence-network-thinning.html", "articles/network.html"]
+  - ["articles/candidate-locations.html", "articles/network.html"]
+  - ["articles/profiles-depth.html", "articles/sections.html"]
+  - ["articles/depth-surfaces.html", "articles/sections.html"]
+  - ["articles/profiles-cross-sections.html", "articles/sections.html"]
+  - ["articles/exporting-products.html", "articles/export.html"]
+  - ["articles/gis-reports.html", "articles/export.html"]
+  - ["articles/gis-styles.html", "articles/export.html"]
+  - ["articles/technical-reports.html", "articles/export.html"]
+  - ["articles/real-world-usgs.html", "articles/hot-springs.html"]
+  - ["articles/custom-interpolation.html", "articles/extend.html"]
+  - ["articles/regional-interpolation.html", "articles/extend.html"]
+  - ["articles/interpretation-limitations.html", "articles/interpretation.html"]
+  - ["articles/citation.html", "authors.html"]

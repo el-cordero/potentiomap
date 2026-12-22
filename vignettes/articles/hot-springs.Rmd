@@ -1,0 +1,128 @@
+---
+title: "Case study: Hot Springs, Arkansas"
+description: "Map 36 USGS wells in the Stanley Shale from raw table to finished map, and see where the methods disagree."
+output: rmarkdown::html_vignette
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 6,
+  dpi = 120, fig.align = "center", out.width = "100%",
+  dev.args = list(bg = "white")
+)
+options(width = 88, digits = 4)
+library(potentiomap)
+```
+
+Real wells are less tidy than synthetic ones. This study maps 36 wells in the Stanley
+Shale east of Hot Springs, Arkansas, measured by the USGS in July and August 2017.
+
+The data come from USGS release [10.5066/F7TD9WK0](https://doi.org/10.5066/F7TD9WK0),
+which supports [Scientific Investigations Map 3444](https://doi.org/10.3133/sim3444).
+Download the [prepared table](../downloads/usgs_hot_springs_stanley_shale_2017.csv)
+and the [script that built it](../downloads/prepare_usgs_hot_springs.R).
+
+```{r, include=FALSE}
+candidates <- file.path(c("pkgdown", "../pkgdown", "../../pkgdown"), "assets", "downloads",
+                        "usgs_hot_springs_stanley_shale_2017.csv")
+data_path <- candidates[file.exists(candidates)][1]
+```
+
+```{r, eval=FALSE}
+usgs <- read.csv("usgs_hot_springs_stanley_shale_2017.csv",
+                 colClasses = c(site_id = "character"))
+```
+
+```{r, echo=FALSE}
+usgs <- read.csv(data_path, colClasses = c(site_id = "character"))
+```
+
+```{r}
+range(as.Date(usgs$measurement_date))
+range(usgs$groundwater_elevation_ft_navd88)
+```
+
+The measurements took nine days, close enough to a snapshot for this purpose. Heads span
+about 230 ft, so expect steep gradients.
+
+## Load and project
+
+Coordinates are longitude and latitude on NAD83, and heads are feet above NAVD 88.
+
+```{r}
+raw <- terra::vect(usgs, geom = c("longitude_nad83", "latitude_nad83"), crs = "EPSG:4269")
+wells <- ps_make_points(
+  terra::project(raw, "EPSG:26915"),
+  value = "groundwater_elevation_ft_navd88", name_col = "site_id",
+  head_unit = "ft", vertical_datum = "NAVD 88"
+)
+area <- terra::buffer(terra::convHull(wells), 350)
+```
+
+The buffered outline only limits the drawing. It is not an aquifer boundary.
+
+## Test the methods first
+
+```{r, warning=FALSE}
+test <- ps_validate(wells, design = "loocv", prediction_mode = "direct")
+ps_compare_methods(test, "rmse")$ranking[, c("method", "me", "mae", "rmse", "rank")]
+```
+
+This is the most useful table in the study. IDW and both kriging methods miss by about
+26 ft on average. The thin-plate spline, which did best on the tidy synthetic wells, does
+worst here. Its average miss is similar, but its RMSE is twice as large, which means something is
+missed very badly. The next map shows where.
+
+```{r hot-springs-residuals, fig.width=9, fig.height=6.5, fig.alt="Leave-one-out errors for TPS and ordinary kriging. The largest TPS circle is the isolated northern well."}
+pair <- suppressWarnings(ps_validate(wells, methods = c("TPS", "OK"), design = "loocv",
+                                     prediction_mode = "direct"))
+ps_validation_plot(pair, "residual_map")
+worst <- pair$predictions[order(-abs(pair$predictions$residual)), ]
+head(worst[, c("method", "record_id", "residual", "nearest_training_distance")], 4)
+```
+
+One well is off by 478 ft. It stands 4 km from its nearest neighbor, and the spline carried
+a local slope all the way out to it. Kriging missed the same well by 87 ft. We'll map with
+ordinary kriging.
+
+## Map it
+
+```{r hot-springs-map, warning=FALSE, fig.width=9, fig.height=6.5, fig.alt="Potentiometric map of the Stanley Shale near Hot Springs with 50-foot contours, 36 wells, and gradient arrows."}
+result <- ps_interpolate(
+  wells, methods = c("OK", "TPS"), grid_res = 50, mask = area, return = "result"
+)
+plot(result, method = "OK", interval = 50, arrows = TRUE,
+     title = "Stanley Shale, summer 2017 (ft above NAVD 88)")
+```
+
+A 50 ft interval suits the size of the errors. Ten-foot contours would look better and
+mean less. The pale area in the north is kriging falling back toward the average where
+there are no wells. It isn't evidence of flat water levels.
+
+## See where it holds up
+
+```{r hot-springs-disagreement, warning=FALSE, fig.width=9, fig.height=6, fig.alt="Difference between thin-plate spline and kriging maps, small near wells and largest in the empty northern part."}
+spread <- ps_method_disagreement(result, gradient = FALSE)
+terra::plot(spread$rasters$range, main = "Difference between TPS and kriging (ft)",
+            col = hcl.colors(64, "Purples 3", rev = TRUE))
+terra::points(wells, pch = 21, bg = "white")
+```
+
+The two maps differ by more than 150 ft in the empty northern half, where one well anchors
+a large area. Near the clustered wells they agree. Show the north as approximate, or trim
+it off.
+
+## Gradient in proper units
+
+Heads are in feet and the grid is in metres. Because the head unit was declared, the
+gradient comes out as a plain ratio:
+
+```{r}
+gradient <- ps_flow_arrows(result$surfaces$OK, endpoint_action = "none")$raster$igrad
+signif(terra::global(gradient, quantile, na.rm = TRUE), 2)
+```
+
+## What this is not
+
+The USGS map used more wells, geologic structure, streams, and expert judgment. This
+example shows a workflow. It does not replace the published interpretation.

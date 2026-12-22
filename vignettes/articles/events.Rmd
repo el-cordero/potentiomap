@@ -1,0 +1,82 @@
+---
+title: "Compare events and depths"
+description: "Map head change between two rounds and calculate vertical gradients in nested wells."
+output: rmarkdown::html_vignette
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  collapse = TRUE, comment = "#>", fig.width = 8, fig.height = 6,
+  dpi = 120, fig.align = "center", out.width = "100%",
+  dev.args = list(bg = "white")
+)
+options(width = 88, digits = 4)
+library(potentiomap)
+```
+
+## Change between two events
+
+Give both rounds and the column that identifies wells. Both are mapped with the same
+method on the same grid, so the difference reflects heads and not settings.
+
+```{r}
+prepare <- function(round) {
+  ps_make_points(
+    subset(synthetic_events, event == round),
+    "x", "y", "head", "well_id", "EPSG:26916", head_unit = "m"
+  )
+}
+change <- ps_head_change(
+  event_a = prepare("spring"), event_b = prepare("autumn"),
+  pair_by = "well_id", method = "TPS", grid_res = 75
+)
+change$summary[, c("paired_wells", "event_a_only", "event_b_only",
+                   "mean_paired_change", "mean_modeled_change")]
+```
+
+Change is always second event minus first, so negative means a decline.
+
+```{r change-map, fig.alt="Map of modeled head change from spring to autumn on a red to blue scale, with paired wells drawn as points."}
+r <- change$modeled_change
+limit <- max(abs(terra::minmax(r)))
+terra::plot(r, range = c(-limit, limit), col = hcl.colors(64, "Blue-Red 3", rev = TRUE),
+            main = "Head change, autumn minus spring (m)")
+paired <- change$paired_measured_change
+points(paired$event_a_x, paired$event_a_y, pch = 21, bg = "white")
+```
+
+Trust the measured change at paired wells first:
+
+```{r}
+head(paired[, c("well_id", "event_a_head", "event_b_head", "measured_change_b_minus_a")], 4)
+```
+
+Between wells, the map is the difference of two models. Wells present in only one
+round can create apparent change where nothing moved. Mapped head change is not a
+change in stored water, which also needs storage properties.
+
+## Vertical gradient in nested wells
+
+Pair the upper and lower screens of each nest, and use screen **elevations**, not
+depths.
+
+```{r}
+upper <- subset(synthetic_nested_wells, interval == "upper")
+lower <- subset(synthetic_nested_wells, interval == "lower")
+lower <- lower[match(upper$nest_id, lower$nest_id), ]
+
+vertical <- ps_vertical_gradient(
+  upper_head = upper$head, lower_head = lower$head,
+  upper_elevation = upper$representative_elevation,
+  lower_elevation = lower$representative_elevation,
+  positive = "upward", tolerance = 0.002
+)
+data.frame(nest = upper$nest_id, gradient = vertical$gradient,
+           direction = vertical$direction_class)
+```
+
+Positive means higher head below, which pushes water up. `tolerance` is the smallest
+gradient you are willing to call a direction. Set it from your measurement accuracy
+divided by the screen separation: 2 cm over 20 m is 0.001.
+
+A gradient is a driving force. Flow through a clay layer can still be tiny.
