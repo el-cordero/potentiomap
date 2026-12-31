@@ -1,3 +1,9 @@
+# potentiomap (development version)
+
+- New `ps_land_surface_benefit()` estimates how much kriging with land surface should
+  improve on kriging of heads only. It uses the wells and land-surface elevation, so it
+  can be run before any map is drawn. The "Kriging in detail" guide shows how to read it.
+
 # potentiomap 0.3.0
 
 This release improves accuracy, speeds up large maps, and adds new plots and guides.

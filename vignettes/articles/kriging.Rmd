@@ -102,6 +102,23 @@ plot(drift, title = "Kriged head with land surface as a guide")
 Only do this when there is a physical reason for the link. A confined aquifer may
 ignore topography completely.
 
+`ps_land_surface_benefit()` checks this from the wells before you draw a map. The
+values must share one unit and vertical datum.
+
+```{r}
+benefit <- ps_land_surface_benefit(inside, land, minimum_training = 10)
+benefit$summary[, c("head_rise", "unsampled_relief", "head_scatter", "expected_ratio")]
+```
+
+`head_rise` is how far head rises for each metre of land surface between neighboring
+wells. `unsampled_relief` is the relief the wells miss and `head_scatter` is the
+variation that land surface does not explain. `expected_ratio` combines them into the
+expected error of kriging heads only, divided by the error with land surface included.
+
+The ratio is 1 here, so land surface should not improve this map. Neighboring heads
+barely follow it, and the wells already describe its shape. A ratio well above 1 is a
+reason to try land surface and then to check it on withheld wells.
+
 ## Check for direction
 
 Heads can be more alike along a valley than across it.
