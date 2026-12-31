@@ -84,7 +84,7 @@ reference:
     contents: [ps_check_observations, ps_select_event, ps_screen_groups, ps_metadata]
   - title: Choose and tune a method
     desc: Test methods on your own wells and inspect the variogram behind kriging.
-    contents: [ps_validate, ps_compare_methods, ps_validation_plot, ps_tune_interpolation, ps_variogram, ps_variogram_compare, ps_anisotropy]
+    contents: [ps_validate, ps_compare_methods, ps_validation_plot, ps_tune_interpolation, ps_variogram, ps_variogram_compare, ps_anisotropy, ps_land_surface_benefit]
   - title: Judge the map
     desc: Data coverage, model uncertainty, and disagreement between methods.
     contents: [ps_prediction_support, plot.potentiomap_support, ps_surface_uncertainty, ps_contour_uncertainty, ps_method_disagreement, ps_surface_ensemble, ps_surface_sensitivity, ps_diagnostics]

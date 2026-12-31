@@ -45,7 +45,8 @@ test_that("exported functions have help topics", {
     ps_depth_to_water_surface = "ps_depth_to_water_surface", ps_surface_profile = "ps_surface_profile",
     ps_cross_section = "ps_cross_section", ps_export_style = "ps_export_style",
     ps_report = "ps_report", ps_check_observations = "ps_check_observations",
-    ps_select_event = "ps_select_event", ps_screen_groups = "ps_screen_groups"
+    ps_select_event = "ps_select_event", ps_screen_groups = "ps_screen_groups",
+    ps_land_surface_benefit = "ps_land_surface_benefit"
   )
   expect_setequal(exports, names(topics))
   source_man <- testthat::test_path("..", "..", "man")
