@@ -50,6 +50,8 @@ Test methods on your own wells and inspect the variogram behind kriging.
   : Compare fitted variogram models
 - [`ps_anisotropy()`](https://el-cordero.github.io/potentiomap/reference/ps_anisotropy.md)
   : Explore directional anisotropy in hydraulic head
+- [`ps_land_surface_benefit()`](https://el-cordero.github.io/potentiomap/reference/ps_land_surface_benefit.md)
+  : Check whether land surface is worth adding to a map
 
 ## Judge the map
 

@@ -73,7 +73,7 @@ file <- tempfile(fileext = ".qml")
 style <- ps_export_style(r, file, "qml", "head_raster", units = "m")
 style$manifest
 #>                                   file format  layer_type field units
-#> 1 /tmp/RtmphKsWZv/file1f3a256fd4d2.qml    qml head_raster  <NA>     m
+#> 1 /tmp/RtmpG1lU9a/file1d9a148034a8.qml    qml head_raster  <NA>     m
 #>   break_count xml_root validated
 #> 1           7     qgis      TRUE
 # GIS versions can render optional style properties differently.

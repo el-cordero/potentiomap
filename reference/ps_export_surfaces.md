@@ -96,9 +96,9 @@ surfaces <- ps_interpolate(pts, methods = "IDW", grid_res = 200)
 #> Warning: [convHull] method is deprecated, please use 'hull(type='convex')'
 ps_export_surfaces(surfaces, tempdir(), points = pts)
 #>   method                             raster                            contours
-#> 1    IDW /tmp/RtmphKsWZv/gw_IDW_surface.tif /tmp/RtmphKsWZv/gw_IDW_contours.shp
+#> 1    IDW /tmp/RtmpG1lU9a/gw_IDW_surface.tif /tmp/RtmpG1lU9a/gw_IDW_contours.shp
 #>                              quicklook
-#> 1 /tmp/RtmphKsWZv/gw_IDW_quicklook.png
+#> 1 /tmp/RtmpG1lU9a/gw_IDW_quicklook.png
 #>                              contour_manifest
-#> 1 /tmp/RtmphKsWZv/gw_IDW_contour_manifest.csv
+#> 1 /tmp/RtmpG1lU9a/gw_IDW_contour_manifest.csv
 ```

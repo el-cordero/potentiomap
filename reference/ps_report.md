@@ -68,9 +68,9 @@ if (rmarkdown::pandoc_available()) {
   file <- tempfile(fileext = ".html")
   ps_report(checked, file, "html", include_session = FALSE)
 }
-#>                                    file format                        title
-#> 1 /tmp/RtmphKsWZv/file1f3a2b49e1fa.html   html Potentiomap technical report
+#>                                   file format                        title
+#> 1 /tmp/RtmpG1lU9a/file1d9a69b243f.html   html Potentiomap technical report
 #>   sections include_session include_conditions package_version
-#> 1     auto           FALSE               TRUE           0.3.0
+#> 1     auto           FALSE               TRUE      0.3.0.9000
 # Generated reports are not professional certification.
 ```

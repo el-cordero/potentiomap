@@ -29,7 +29,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">potentiomap</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.3.0.9000</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -192,12 +192,30 @@ covariate must cover every cell.</p>
 <p><img src="kriging_files/figure-html/drift-map-1.png" class="r-plt" alt="Potentiometric surface kriged with land surface as a covariate, falling from southwest to northeast." width="100%" style="display: block; margin: auto;"></p>
 <p>Only do this when there is a physical reason for the link. A confined
 aquifer may ignore topography completely.</p>
+<p><code><a href="../reference/ps_land_surface_benefit.html">ps_land_surface_benefit()</a></code> checks this from the wells
+before you draw a map. The values must share one unit and vertical
+datum.</p>
+<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<code class="sourceCode R"><span><span class="va">benefit</span> <span class="op">&lt;-</span> <span class="fu"><a href="../reference/ps_land_surface_benefit.html">ps_land_surface_benefit</a></span><span class="op">(</span><span class="va">inside</span>, <span class="va">land</span>, minimum_training <span class="op">=</span> <span class="fl">10</span><span class="op">)</span></span>
+<span><span class="va">benefit</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"head_rise"</span>, <span class="st">"unsampled_relief"</span>, <span class="st">"head_scatter"</span>, <span class="st">"expected_ratio"</span><span class="op">)</span><span class="op">]</span></span>
+<span><span class="co">#&gt;   head_rise unsampled_relief head_scatter expected_ratio</span></span>
+<span><span class="co">#&gt; 1   0.06526          0.02968       0.6455              1</span></span></code></pre></div>
+<p><code>head_rise</code> is how far head rises for each metre of land
+surface between neighboring wells. <code>unsampled_relief</code> is the
+relief the wells miss and <code>head_scatter</code> is the variation
+that land surface does not explain. <code>expected_ratio</code> combines
+them into the expected error of kriging heads only, divided by the error
+with land surface included.</p>
+<p>The ratio is 1 here, so land surface should not improve this map.
+Neighboring heads barely follow it, and the wells already describe its
+shape. A ratio well above 1 is a reason to try land surface and then to
+check it on withheld wells.</p>
 </div>
 <div class="section level2">
 <h2 id="check-for-direction">Check for direction<a class="anchor" aria-label="anchor" href="#check-for-direction"></a>
 </h2>
 <p>Heads can be more alike along a valley than across it.</p>
-<div class="sourceCode" id="cb8"><pre class="downlit sourceCode r">
+<div class="sourceCode" id="cb9"><pre class="downlit sourceCode r">
 <code class="sourceCode R"><span><span class="va">direction</span> <span class="op">&lt;-</span> <span class="fu"><a href="https://rdrr.io/r/base/warning.html" class="external-link">suppressWarnings</a></span><span class="op">(</span><span class="fu"><a href="../reference/ps_anisotropy.html">ps_anisotropy</a></span><span class="op">(</span><span class="va">wells</span>, minimum_pairs <span class="op">=</span> <span class="fl">20</span><span class="op">)</span><span class="op">)</span></span>
 <span><span class="va">direction</span><span class="op">$</span><span class="va">summary</span><span class="op">[</span>, <span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="st">"major_continuity_direction"</span>, <span class="st">"minor_to_major_range_ratio"</span>, <span class="st">"usable_directions"</span><span class="op">)</span><span class="op">]</span></span>
 <span><span class="co">#&gt;   major_continuity_direction minor_to_major_range_ratio usable_directions</span></span>
